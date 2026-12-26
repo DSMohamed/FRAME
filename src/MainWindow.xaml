@@ -18,7 +18,7 @@
           </Canvas>
         </Viewbox>
         <TextBlock Text="FRAME" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-        <TextBlock Text="0.4" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
+        <TextBlock Text="0.5" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
         <Border Style="{StaticResource Separator}" Margin="19,0,12,0"/>
         <Button ToolTip="New project  ·  Ctrl+N" Click="NewClick"><f:Icon Kind="new"/></Button>
         <Button ToolTip="Open project  ·  Ctrl+O" Click="OpenClick"><f:Icon Kind="open"/></Button>
@@ -153,6 +153,8 @@
     </Border>
     <DockPanel Grid.Row="4" Margin="17,0,17,1">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Content="Engine" Click="EngineClick" FontSize="12" ToolTip="GPU rendering, frame cache and playback settings" Foreground="{StaticResource Accent}"/>
+        <Border Style="{StaticResource Separator}" Margin="12,0"/>
         <TextBlock x:Name="ClipCount" Style="{StaticResource Small}"/>
         <Border Style="{StaticResource Separator}" Margin="15,0"/>
         <Ellipse x:Name="PipeLed" Width="7" Height="7" Fill="#72D8B2"/>

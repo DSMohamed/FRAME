@@ -24,6 +24,7 @@ public partial class MainWindow
             OpenDemo();
             await Task.Delay(1800);
             Capture("window");
+            EngineClick(null,null);Capture("engine");DismissClick(null,null);
             Log("Initial: "+Notice.Text);
             SourceOpen(Doc.Source(edit.Active!.Media));
             SourceSeek(30);SourceAction("markIn");SourceAction("markOut",70);

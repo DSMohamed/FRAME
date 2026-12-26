@@ -305,6 +305,7 @@ public partial class MainWindow
         Require(!rendering,"An export is already running.");
         Require(Doc.Duration>0,"Add clips to the timeline first.");
         Pause();
+        StopWarm();
         exportStop?.Dispose(); exportStop=new();
         exportState="rendering";exportPath=file;exportError="";progressValue=0;
         ExportLabel.Text="0%  ·  Cancel";
@@ -315,6 +316,7 @@ public partial class MainWindow
     {
         try
         {
+            await Task.Run(FrameCache.PrepareExport,ct);
             await Media.Export(snapshot,file,height,gpu,overwrite,n=>{progressValue=n;ExportLabel.Text=$"{n:P0}  ·  Cancel";},ct);
             exportState="complete";Status("Exported   "+file);
         }

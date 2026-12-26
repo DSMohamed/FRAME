@@ -2,6 +2,25 @@
 
 The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-edit history did not exist before Git initialization. Historical Windows builds were tested locally. The public tags contain source, not packaged installers.
 
+## v0.5.0 • Rendering and playback
+
+- Added a C++17 Direct3D 11 renderer and HLSL compute shader for motion transforms, color adjustments, transitions and layer blending. The same compositor serves playback, previews and exports. Hardware detection and CPU fallback are built in.
+- Added a bounded RAM cache for PNG previews and playback frames. Use **Engine** to change the 256 MiB default, adjust the eight-frame read-ahead queue, warm the next two seconds or clear the cache.
+- Added `frame_engine` and `frame_status.engine`. Inspect the active GPU, renderer, cache and playback counters, change modes, warm a range or cancel the job. All 19 MCP tools use the same desktop session. Existing project schema 4 remains unchanged.
+
+### Fixes and validation
+
+- Moved frame preparation off the UI thread and smoothed presentation timing when audio device position advances in jumps. Added generation checks for cancelled work, source preview reuse and a fallback build-tool lookup for installed MSVC components.
+- An early test failed to allocate a 1080p frame during a motion export under memory pressure. The same export succeeded on retry. Added upload texture reuse and a pre-export cache release and compaction step under high memory load. Very large projects can still exhaust RAM or VRAM.
+- Verified the Windows build over MCP using the engine, sequence, precision, integration and motion suites. Tested fallback in a copy without FrameRender.dll. The debug window check captured the Engine controls.
+- On the local RTX 3070 Adrift benchmark, median repeated MCP previews fell from 358.7 to 26.3 ms. One 1080p NVENC export took 6.37 seconds versus 11.90 seconds on v0.4. See ENGINE.md for the method and limitations.
+
+### Compatibility and limits
+
+- Keep FrameRender.dll next to FRAME.exe. A missing or incompatible DLL disables hardware compositing. Simple timelines still use FFmpeg. Decoding, spatial effects, grain, text rasterization and object analysis still involve CPU work. Hardware video encoding is independent.
+- Cache and renderer settings are session-local. Playback remains 30 fps. Neither cache size nor read-ahead guarantees real-time playback.
+- This GitHub release includes the source and build instructions. Windows builds require Visual Studio x64 C++ tools and a Windows SDK with FXC alongside the dependencies installed by bootstrap.ps1.
+
 ## v0.4.0 • Source and sequence editing
 
 - Double-click media to open Source. Scrub or play the original, mark inclusive In and Out frames with I and O, choose video and audio destinations, then insert or overwrite. The + button still appends the full clip.

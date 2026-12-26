@@ -1,6 +1,15 @@
-# FRAME • Video Studio 0.4
+# FRAME • Video Studio 0.5
 
 [Release history](CHANGELOG.md) · [Feature comparison](COMPARISON.md) · [MIT license](LICENSE)
+
+## Playback engine
+
+Open **Engine** in the bottom bar. Automatic uses the native C++ Direct3D 11 compositor for motion projects when supported. The dialog shows the adapter, frame cache usage and playback statistics. Choose **CPU** for the OpenCV reference renderer. **GPU** requires a working hardware device. Basic timelines without visual keys, effects or transitions keep the FFmpeg path. NVENC and CPU x264 are separate export encoder choices.
+
+- Play normally to fill the cache, or choose **Cache next 2 s** at the playhead before reviewing a difficult passage. The cache starts at 256 MiB. Use 0 to disable it. Clear releases cached frames. Applying settings also clears the cache.
+- Read-ahead defaults to eight frames. Increase it for short rendering stalls. Lower it to reduce the memory held outside the cache. A longer queue cannot compensate for sustained rendering below 30 fps.
+- Settings and cached frames last for this session. A new project or an open clears cached frames. Edits select a new snapshot, so Undo can reuse frames. Exports render from the project at full output resolution. FRAME may clear cached frames before export when system memory is tight.
+- Keep **FrameRender.dll** beside **FRAME.exe**. If initialization or a GPU call fails, FRAME reports the problem in Engine and falls back to CPU rendering. See [engine architecture and tests](ENGINE.md) for the exact split of GPU and CPU work.
 
 ## Source and sequence editing
 
@@ -14,11 +23,11 @@
 
 Open **Edit** on the timeline toolbar or press **Ctrl+J**. Pick a tool from the top menu. Offsets are signed frame counts. Roll changes the shared cut, slide moves the middle clip and adjusts both neighbors, slip changes only the source in-point, and ripple changes the selected clip’s end and shifts later clips on its track. Stretch preserves source duration by changing speed. Insert makes room, overwrite replaces the destination range, lift leaves a gap and extract closes it. The target, its linked clips and any applicable sync locks determine which tracks change. Existing media bounds and overlap checks apply.
 
-**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. Version 0.4 reads schemas 1–4 and saves schema 4. Older editors cannot open a schema 4 save.
+**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. Version 0.5 reads schemas 1–4 and saves schema 4. Versions before 0.4 cannot open a schema 4 save.
 
 MCP exposes these edits through **frame_precision**. Use frame_status to read project.markers, frame_transport to seek and frame_history to undo. All v0.2 tools remain available.
 
-Windows x64 desktop editor and local MCP server. Open **FRAME.exe** in its current folder. Keep **MediaTools** and **Example** beside it. The app needs write access to this folder to store projects, renders and recovery data.
+Windows x64 desktop editor and local MCP server. Open **FRAME.exe** in its current folder. Keep **FrameRender.dll**, **MediaTools** and **Example** beside it. The app needs write access to this folder to store projects, renders and recovery data.
 
 ## Motion and examples
 
@@ -83,10 +92,10 @@ Click the eye or audio symbol beside a track to disable that track for both play
 
 The stdio server is built into the executable. It connects to the desktop app via a Windows named pipe for the current account. It does not start a web server. The server can read local media that a client requests, return frames and transcripts, modify the open timeline and create files. Use it with trusted clients. Speech processing and rendering are local. When using an AI client, any preview images, paths or transcript text requested by that client can be sent to the client's model.
 
-For this installation the executable is `E:\FRAME\outputs\v0.4\FRAME.exe`. If registering it on another machine, change the path as needed.
+For this installation the executable is `E:\FRAME\outputs\v0.5\FRAME.exe`. If registering it on another machine, change the path as needed.
 
 ```powershell
-codex mcp add frame -- "E:\FRAME\outputs\v0.4\FRAME.exe" --mcp
+codex mcp add frame -- "E:\FRAME\outputs\v0.5\FRAME.exe" --mcp
 codex mcp get frame
 ```
 
@@ -100,6 +109,7 @@ Try asking Codex to “Use FRAME to inspect my current timeline. Show me frames 
 | frame_status | Get project, revision, media, clips, selection, playhead and export state |
 | frame_project | Create, open, save a new copy or open the example |
 | frame_import | Probe local media and optionally append it |
+| frame_engine | Inspect GPU, cache and playback counters, configure rendering, warm a playback range, cancel warming or clear the cache |
 | frame_source | Open, play, pause, seek, mark, patch and place source ranges |
 | frame_tracks | List, add, rename, reorder, mute, sync and remove empty tracks |
 | frame_link | Separate embedded sound, link or unlink aligned clips |
@@ -114,6 +124,20 @@ Try asking Codex to “Use FRAME to inspect my current timeline. Show me frames 
 | frame_speech | Transcribe, create captions, locate silence or trim pauses. Poll status for results |
 | frame_export | Start a background render of a snapshot |
 | frame_cancel_export | Cancel the active render |
+
+### Engine control over MCP
+
+Use `frame_engine` with the arguments below. Read `frame_status.revision` before making changes. Session configuration leaves the timeline and its undo history intact.
+
+| Purpose | Arguments |
+| --- | --- |
+| Check renderer, active project route and performance | `{"action":"status"}` |
+| Set automatic rendering and preview memory | `{"action":"configure","mode":"auto","cacheMB":256,"readAhead":8}` |
+| Cache a three-second playback range | `{"action":"warm","startFrame":105,"lengthFrames":90}` |
+| Stop the warm job | `{"action":"cancel"}` |
+| Evict cached frames | `{"action":"clear"}` |
+
+Use `auto`, `cpu` or `gpu`, 0–1024 MiB and 1–24 read-ahead frames. Warm accepts 1–240 frames within the timeline and cache budget. Poll `warm.state` for completion. Then call `frame_transport` with `{"action":"play","startFrame":105}`. Check `playback.presented`, `playback.skipped` and `renderer.cache.rawHits` in `frame_engine` status. The same report is available in `frame_status.engine`.
 
 ### MCP sequence example
 
@@ -161,17 +185,18 @@ MCP saves and exports use new names under **Studio/Projects** and **Studio/Expor
 
 ## Build and tests
 
-Source and scripts live in the E:\FRAME project root. From the project root, run `./build.ps1` for the debug build and `./build.ps1 -Publish` to refresh the portable release with the editor and MCP server closed. The local SDK is in tools/dotnet. On a clean checkout, `./bootstrap.ps1` downloads pinned dependencies, restores NuGet packages and generates the sample media. Use a fresh disposable test folder under work. The tests drive the desktop over stdio and save test projects and renders. Keep them separate from your editing session.
+Building the renderer requires Visual Studio C++ x64 build tools and a Windows SDK with FXC. Source and scripts live in the project root. From the project root, run `./build.ps1` for the debug build and `./build.ps1 -Publish` to refresh the portable release with the editor and MCP server closed. The local SDK is in tools/dotnet. On a clean checkout, `./bootstrap.ps1` downloads pinned dependencies, restores NuGet packages and generates the sample media. Use a fresh disposable test folder under work. The tests drive the desktop over stdio and save test projects and renders. Keep them separate from your editing session.
 
 ```powershell
-Copy-Item outputs/v0.4 work/qa04 -Recurse
-python tests/sequence.py qa04
-python tests/precision.py qa04
-python tests/integration.py qa04
-python tests/motion.py qa04
+Copy-Item outputs/v0.5 work/qa05 -Recurse
+python tests/engine.py qa05
+python tests/sequence.py qa05
+python tests/precision.py qa05
+python tests/integration.py qa05
+python tests/motion.py qa05
 ```
 
-The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
+Use `python tests/benchmark.py qa05` for the Adrift preview and NVENC export benchmark on compatible NVIDIA hardware. The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
 
 ## Components
 

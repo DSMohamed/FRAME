@@ -4,7 +4,7 @@ using static Frame.Format;
 namespace Frame;
 
 // Forward-only decoder with a bounded working set. FFmpeg handles source timing,
-// pixel format and rotation metadata. OpenCV composites the same pixels in all views.
+// pixel format and rotation metadata. Preview, playback and export share this compositor.
 sealed class LayerReader : IDisposable
 {
     readonly Process? process;
@@ -82,14 +82,17 @@ sealed class Compositor : IDisposable
     readonly HashSet<string> used=[];
     readonly Clip[][] channels;
     public readonly Mat Surface;
+    NativeRenderer? native;
+    readonly bool useGpu;
     static Compositor()=>Cv2.SetNumThreads(4);
     public Compositor(Project p,int size,CancellationToken token)
     {
+        useGpu=Engine.Mode!="cpu"&&NativeRenderer.Available;
         ct=token;doc=p;(w,h)=p.Dimensions(size);
         Surface=new Mat(h,w,MatType.CV_8UC4);
         channels=p.Tracks.Reverse().Where(t=>t[0]!='A'&&!p.Muted.Contains(t)).Select(t=>p.Clips.Where(c=>c.Track==t).OrderBy(c=>c.Start).ToArray()).ToArray();
     }
-    public void Dispose(){foreach(var r in streams.Values)r.Dispose();Surface.Dispose();}
+    public void Dispose(){native?.Dispose();foreach(var r in streams.Values)r.Dispose();Surface.Dispose();}
     static int Find(Clip[] clips,int frame)
     {
         int i=0,j=clips.Length;
@@ -99,7 +102,26 @@ sealed class Compositor : IDisposable
     public void Render(int frame,byte[]? buffer=null)
     {
         ct.ThrowIfCancellationRequested();
-        used.Clear();Surface.SetTo(new Scalar(0,0,0,255));
+        bool gpu=useGpu&&NativeRenderer.Available;
+        try{RenderLayers(frame,gpu);}
+        catch(Exception ex)when(gpu&&NativeRenderer.IsNativeError(ex)){
+            // Readers can repeat their current frame. Discard any partial GPU result.
+            NativeRenderer.Disable(ex);
+            RenderLayers(frame,false);
+        }
+        foreach(var id in streams.Keys.Where(x=>!used.Contains(x)).ToArray())
+        {streams[id].Dispose();streams.Remove(id);}
+        if(buffer!=null)
+        {
+            Require(buffer.Length==w*h*4,"Incorrect output buffer.");
+            Marshal.Copy(Surface.Data,buffer,0,buffer.Length);
+        }
+    }
+    void RenderLayers(int frame,bool gpu)
+    {
+        used.Clear();
+        bool first=true;
+        if(!gpu)Surface.SetTo(new Scalar(0,0,0,255));
         foreach(var clips in channels)
         {
             int i=Find(clips,frame);
@@ -110,17 +132,28 @@ sealed class Compositor : IDisposable
             string style=transition?c.Transition:"none";
             double t=transition?Motion.Curve(c.TransitionEase,length==1?1:index/(length-1d)):1;
             var prev=transition && i>0 && clips[i-1].End==c.Start ? clips[i-1]:null;
-            using var incoming=Make(c,index,style,t,false);
-            using var previous=prev==null?null:Make(prev,prev.Length+index,style,t,true);
-            Combine(Surface,incoming,previous,style,(float)t,(float)Opacity(c,index),
-                prev==null?0:(float)Opacity(prev,prev.Length-1));
+            var incoming=Prepare(c,index,style,t,false);
+            var previous=prev==null?null:Prepare(prev,prev.Length+index,style,t,true);
+            float alpha=(float)Opacity(c,index),old=prev==null?0:(float)Opacity(prev,prev.Length-1);
+            if(gpu){
+                native??=new NativeRenderer(w,h);
+                using var fx=RequiresFilter(incoming)?Make(incoming):null;
+                using var oldFx=previous!=null&&RequiresFilter(previous)?Make(previous):null;
+                native.Draw(Describe(incoming,fx,alpha),previous==null?null:Describe(previous,oldFx,old),
+                    Kind(style),(float)t,first);
+            }else{
+                using var current=Make(incoming);
+                using var last=previous==null?null:Make(previous);
+                Combine(Surface,current,last,style,(float)t,alpha,old);
+            }
+            first=false;
         }
-        foreach(var id in streams.Keys.Where(x=>!used.Contains(x)).ToArray())
-        {streams[id].Dispose();streams.Remove(id);}
-        if(buffer!=null)
-        {
-            Require(buffer.Length==w*h*4,"Incorrect output buffer.");
-            Marshal.Copy(Surface.Data,buffer,0,buffer.Length);
+        if(gpu&&!first){
+            native!.Read(Surface);
+            Interlocked.Increment(ref Engine.GpuFrames);
+        }else{
+            if(first)Surface.SetTo(new Scalar(0,0,0,255));
+            Interlocked.Increment(ref Engine.CpuFrames);
         }
     }
     static double Opacity(Clip c,int f)
@@ -130,7 +163,8 @@ sealed class Compositor : IDisposable
         if(c.FadeOut>0)alpha*=Math.Clamp((c.Length-f)/(double)Math.Min(c.FadeOut,c.Length),0,1);
         return alpha;
     }
-    Mat Make(Clip c,int index,string style,double t,bool outgoing)
+    sealed record Slice(Clip Clip,int Frame,Mat Raw,double A,double B,double C,double D,double E,double F);
+    Slice Prepare(Clip c,int index,string style,double t,bool outgoing)
     {
         int sourceIndex=Math.Min(index,c.Length-1);
         if(outgoing&&!c.IsTitle)
@@ -153,10 +187,33 @@ sealed class Compositor : IDisposable
         if(style=="spin"){angle+=outgoing?65*t:-65*(1-t);scale*=1+.6*Math.Sin(Math.PI*t);}
         double r=angle*Math.PI/180,xx=scale*Math.Cos(r),xy=-scale*Math.Sin(r);
         double ax=V("flipX")>=.5?-1:1,ay=V("flipY")>=.5?-1:1;
-        using var transform=new Mat(2,3,MatType.CV_64FC1);
         double cx=(raw.Width-1)*.5,cy=(raw.Height-1)*.5;
-        transform.Set(0,0,xx*ax);transform.Set(0,1,xy*ay);transform.Set(0,2,x-.5-xx*ax*cx-xy*ay*cy);
-        transform.Set(1,0,-xy*ax);transform.Set(1,1,xx*ay);transform.Set(1,2,y-.5+xy*ax*cx-xx*ay*cy);
+        return new(c,f,raw,xx*ax,xy*ay,x-.5-xx*ax*cx-xy*ay*cy,
+            -xy*ax,xx*ay,y-.5+xy*ax*cx-xx*ay*cy);
+    }
+    static bool RequiresFilter(Slice s)
+    {
+        double V(string prop)=>Motion.At(s.Clip,prop,s.Frame);
+        return V("pixelate")>0||V("blur")>0||V("sharpen")>0||V("glow")>0||V("maskBlur")>0||V("grain")>0;
+    }
+    static NativeRenderer.Layer Describe(Slice s,Mat? filtered,float alpha)
+    {
+        // Spatial effects and seeded grain keep the reference implementation.
+        if(filtered!=null)return new(filtered,1,0,0,0,1,0,alpha,0,1,1,0,0,0,0);
+        float V(string prop)=>(float)Motion.At(s.Clip,prop,s.Frame);
+        double det=s.A*s.E-s.B*s.D;
+        return new(s.Raw,s.E/det,-s.B/det,(s.B*s.F-s.E*s.C)/det,
+            -s.D/det,s.A/det,(s.D*s.C-s.A*s.F)/det,alpha,
+            V("brightness"),V("contrast"),V("saturation"),V("warmth"),V("sepia"),V("invert"),V("vignette"));
+    }
+    Mat Make(Slice s)
+    {
+        var raw=s.Raw;
+        int f=s.Frame;
+        double V(string prop)=>Motion.At(s.Clip,prop,f);
+        using var transform=new Mat(2,3,MatType.CV_64FC1);
+        transform.Set(0,0,s.A);transform.Set(0,1,s.B);transform.Set(0,2,s.C);
+        transform.Set(1,0,s.D);transform.Set(1,1,s.E);transform.Set(1,2,s.F);
         var result=new Mat();
         try
         {
@@ -234,11 +291,13 @@ sealed class Compositor : IDisposable
             }
         });
     }
+    static int Kind(string style)=>style switch {
+        "wipeLeft"=>1,"wipeRight"=>2,"wipeUp"=>3,"wipeDown"=>4,"iris"=>5,"diamond"=>6,"blinds"=>7,
+        "flash"=>8,"dipBlack"=>9,"slideLeft"=>10,"slideRight"=>11,_=>0};
     static unsafe void Combine(Mat bottom,Mat incoming,Mat? previous,string style,float t,float alpha,float old)
     {
         int width=bottom.Width,height=bottom.Height;
-        int kind=style switch {"wipeLeft"=>1,"wipeRight"=>2,"wipeUp"=>3,"wipeDown"=>4,"iris"=>5,"diamond"=>6,"blinds"=>7,
-            "flash"=>8,"dipBlack"=>9,"slideLeft"=>10,"slideRight"=>11,_=>0};
+        int kind=Kind(style);
         if(style=="none"&&alpha==1&&previous==null&&Cv2.Mean(incoming).Val3==255){incoming.CopyTo(bottom);return;}
         Parallel.For(0,height,Threads,y=>{
             byte* dst=(byte*)bottom.Ptr(y);byte* src=(byte*)incoming.Ptr(y);

@@ -57,7 +57,7 @@ public partial class MainWindow : Window
             bool wait=rendering||analyzing||tracking;
             if(wait){e.Cancel=true;IsEnabled=false;}
             exportStop?.Cancel();
-            lifetime.Cancel();playback.Stop();sourcePlayer.Stop();
+            StopWarm();lifetime.Cancel();playback.Stop();sourcePlayer.Stop();
             try{File.Delete(Storage.Recovery);}catch{}
             if(wait)
             {
@@ -136,7 +136,8 @@ public partial class MainWindow : Window
     void Refresh(string label)
     {
         Pause();
-        if(label.StartsWith("Opened "))SourceClose();
+        ResetWarm();
+        if(label.StartsWith("Opened ")){SourceClose();FrameCache.Clear();}
         RefreshSource();TimelineView.MinHeight=29+34*Doc.Tracks.Length;
         ProjectLabel.Text=Doc.Name+(edit.Dirty?"  •":"");
         Title=Doc.Name+"  —  FRAME";
@@ -191,7 +192,7 @@ public partial class MainWindow : Window
     {
         if(Doc.Duration==0){Status("Add clips before playing.");return;}
         if(edit.Head>=Doc.Duration)edit.Head=0;
-        SourceClose();PlayIcon.Kind="pause";playback.Play(Doc,edit.Head,muted);
+        StopWarm();SourceClose();PlayIcon.Kind="pause";playback.Play(Doc,edit.Head,muted);
     }
     void PlayClick(object? s,RoutedEventArgs? e){if(playback.Playing)Pause();else Play();}
     void TogglePreview(object s,MouseButtonEventArgs e){if(e.ClickCount==2)FullClick(null,null);else PlayClick(null,null);}

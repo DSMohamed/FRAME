@@ -99,6 +99,7 @@ public static class Mcp
             muted=Field("boolean","Hide and silence this entire track.")
         },"op");
         return [
+            Tool("frame_engine","Read renderer, GPU, cache, playback stats and warm job status. Configure session mode auto, gpu (requires hardware) or cpu for motion compositing. Basic projects use FFmpeg. Encoding is independent. Configure clears the cache. Warm pre-renders 1–240 playback frames asynchronously from startFrame or playhead. Poll status, cancel warm jobs or clear cache. Changes do not edit the project.",Obj(new{action=Choices("status","configure","warm","cancel","clear"),mode=Choices("auto","cpu","gpu"),cacheMB=Field("integer","0–1024 MiB. Zero disables caching."),readAhead=Field("integer","1–24 playback frames."),startFrame,lengthFrames,revision=rev},"action")),
             Tool("frame_source","Open assetId, seek by frame, play/pause, markIn or markOut at frame or source head, clear marks, patch targets or insert/overwrite at timeline startFrame (default playhead). Inclusive inFrame/outFrame at 30 fps. Both creates a linked pair. Set assetId on writes to guard the open source. Use frame_preview with assetId for PNGs.",Obj(new{action=Choices("open","status","seek","play","pause","markIn","markOut","clear","patch","insert","overwrite","close"),assetId,frame,inFrame=frame,outFrame=frame,startFrame,mode=Choices("both","video","audio"),videoTrack=track,audioTrack=track,revision=rev},"action")),
             Tool("frame_tracks","List tracks or edit track order, name, mute and sync lock. Add needs kind. Other changes need track. Sync and mute require enabled. Remove empty tracks only. Up/down reorder within type.",Obj(new{action=Choices("list","add","up","down","rename","remove","sync","mute"),track,kind=Choices("video","audio"),name=Field("string","Track label up to 40 characters."),enabled=Field("boolean","Set the flag."),revision=rev},"action")),
             Tool("frame_link","Separate embedded audio to audioTrack and link it, link aligned video and audio via clipId and otherClipId, or unlink. Unlink keeps sound on the audio track.",Obj(new{action=Choices("separate","link","unlink"),clipId,otherClipId=clipId,audioTrack=track,revision=rev},"action","clipId")),
@@ -157,7 +158,7 @@ public static class Mcp
                     case "initialize":
                         string? requested=msg.GetProperty("params").GetProperty("protocolVersion").GetString();
                         result=new{protocolVersion=requested is "2024-11-05" or "2025-03-26" or "2025-06-18" or "2025-11-25"?requested:"2025-11-25",
-                            capabilities=new{tools=new{listChanged=false}},serverInfo=new{name="frame",version="0.4.0"},
+                            capabilities=new{tools=new{listChanged=false}},serverInfo=new{name="frame",version="0.5.0"},
                             instructions="Use frame_launch, then frame_status. Check revision before editing. frame_source uses inclusive source marks. Read project.tracks and syncLocks before ripple edits. At 30 fps, frame_motion keyframes are clip-local, frame_track uses timeline time. Inspect frame_motion_info for ranges and frame_preview for results."};break;
                     case "ping":result=new{};break;
                     case "tools/list":result=new{tools=Catalog()};break;

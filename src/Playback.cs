@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Threading.Channels;
+using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using NAudio.Wave;
@@ -36,10 +38,8 @@ sealed class Decoder(Project project,int start,bool video,int bytesPerFrame,Canc
     {
         ct.ThrowIfCancellationRequested();
         if(animated){
-            await Task.Run(()=>{
-                compositor??=new Compositor(project,360,ct);
-                compositor.Render(frame++,buffer);
-            },ct);
+            compositor??=new Compositor(project,360,ct);
+            compositor.Render(frame++,buffer);
             return buffer.Length;
         }
         if(current==null || current.Left==0)
@@ -63,6 +63,45 @@ sealed class Decoder(Project project,int start,bool video,int bytesPerFrame,Canc
     public void Dispose(){current?.Dispose();next?.Dispose();compositor?.Dispose();}
 }
 
+// The producer owns every decoder. A contiguous cache hit at the beginning
+// of a range skips decoding. After a miss, preserve forward-only timing.
+static class VideoFrames
+{
+    public static async IAsyncEnumerable<byte[]> Read(Project project,int start,int count,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        var (w,h)=project.Dimensions(360);
+        int bytes=checked(w*h*4);
+        var key=FrameCache.Capture(project);
+        Decoder? decoder=null;
+        try{
+            for(int i=start;i<start+count;i++){
+                ct.ThrowIfCancellationRequested();
+                if(decoder==null&&FrameCache.Get(key,i,360,true) is {} cached){
+                    yield return cached;
+                    continue;
+                }
+                decoder??=new Decoder(project,i,true,bytes,ct);
+                var pixels=GC.AllocateUninitializedArray<byte>(bytes);
+                Require(await decoder.Read(pixels)==bytes,"Missing playback frame.");
+                ct.ThrowIfCancellationRequested();
+                FrameCache.Store(key,i,360,true,pixels);
+                yield return pixels;
+            }
+        }
+        finally{decoder?.Dispose();}
+    }
+    public static async Task Produce(Project project,int start,ChannelWriter<byte[]> sink,CancellationToken ct)
+    {
+        try{
+            await foreach(var pixels in Read(project,start,project.Duration-start,ct))
+                await sink.WriteAsync(pixels,ct);
+            sink.TryComplete();
+        }
+        catch(Exception ex){sink.TryComplete(ex);}
+    }
+}
+
 public class Playback
 {
     public event Action<BitmapSource,int>? FrameReady;
@@ -70,6 +109,10 @@ public class Playback
     public event Action? Ended;
     CancellationTokenSource? pending;
     public bool Playing {get;private set;}
+    int presented,skipped,late,starved;
+    double startupMs,maxGapMs;
+    public string Summary()=>$"Playback  ·  {presented} presented    ·    {skipped} skipped    ·    {startupMs:0} ms startup";
+    public object Stats()=>new{Playing,presented,skipped,late,starved,startupMs=Math.Round(startupMs,1),maxGapMs=Math.Round(maxGapMs,1)};
     public void Stop()
     {
         pending?.Cancel();pending?.Dispose();pending=null;
@@ -82,8 +125,7 @@ public class Playback
         var token=(pending=new()).Token;
         try
         {
-            if(!immediate)await Task.Delay(65,token);
-            var bytes=await Media.Preview(p,Math.Clamp(frame,0,p.Duration-1),540,token);
+            var bytes=await Media.Preview(p,Math.Clamp(frame,0,p.Duration-1),540,token,immediate?0:38);
             if(!token.IsCancellationRequested)FrameReady?.Invoke(Media.Bitmap(bytes),frame);
         }
         catch(Exception ex){if(!token.IsCancellationRequested) Error?.Invoke(ex.Message);}
@@ -96,6 +138,12 @@ public class Playback
         var source=pending=new();
         var ct=source.Token;
         Playing=true;
+        var request=Stopwatch.StartNew();
+        presented=skipped=late=starved=0;startupMs=maxGapMs=0;
+        using var worker=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var frames=Channel.CreateBounded<byte[]>(new BoundedChannelOptions(Engine.ReadAhead){
+            SingleReader=true,SingleWriter=true,FullMode=BoundedChannelFullMode.Wait});
+        var producer=Task.Run(()=>VideoFrames.Produce(p,start,frames.Writer,worker.Token));
         WaveOutEvent? player=null;
         Decoder? sound=null;
         Task? pump=null;
@@ -105,10 +153,9 @@ public class Playback
             int count=p.Duration-start;
             var (w,h)=p.Dimensions(360);
             var surface=new WriteableBitmap(w,h,96,96,PixelFormats.Bgra32,null);
-            var pixels=new byte[w*h*4];
-            using var video=new Decoder(p,start,true,pixels.Length,ct);
             {
-                await video.Read(pixels);
+                var pixels=await frames.Reader.ReadAsync(ct);
+                ct.ThrowIfCancellationRequested();
                 if(!muted && p.Clips.Any(c=>c.End>start && !c.VideoOnly && c.Media!=null && p.Source(c.Media).Audio && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain")) && !p.Muted.Contains(c.Track)))
                 {
                     sound=new Decoder(p,start,false,6400,ct);
@@ -136,22 +183,38 @@ public class Playback
                 ct.ThrowIfCancellationRequested();
                 player?.Play();
                 var watch=Stopwatch.StartNew();
+                // WaveOut position advances in chunks on some drivers. Slew the
+                // presentation clock toward it instead of moving deadlines in jumps.
+                double skew=0;
                 double Time()
                 {
-                    if(player==null || player.PlaybackState!=PlaybackState.Playing)return watch.Elapsed.TotalSeconds;
-                    double seconds=player.GetPosition()/192000d;
-                    return seconds>0 || watch.Elapsed.TotalSeconds<.35 ? seconds : watch.Elapsed.TotalSeconds;
+                    double wall=watch.Elapsed.TotalSeconds;
+                    if(player?.PlaybackState==PlaybackState.Playing){
+                        double audio=player.GetPosition()/192000d;
+                        if(audio>0)skew+=Math.Clamp(audio-wall-skew,-.0015,.0015);
+                    }
+                    return wall+skew;
                 }
+                double last=0;
                 for(int i=0;i<count;i++)
                 {
-                    if(i>0)await video.Read(pixels);
+                    if(i>0){
+                        if(frames.Reader.Count==0)starved++;
+                        pixels=await frames.Reader.ReadAsync(ct);
+                    }
                     ct.ThrowIfCancellationRequested();
                     if(player!=null && pump?.IsFaulted==true)await pump;
                     double target=i/30d;
                     double delta=target-Time();
-                    if(delta>0.001)await Task.Delay(TimeSpan.FromSeconds(delta),ct);
-                    if(delta<-.067 && i!=count-1 && i%6!=0)continue;
+                    if(delta>.001)await Task.Delay(TimeSpan.FromSeconds(delta),ct);
+                    ct.ThrowIfCancellationRequested();
+                    double now=watch.Elapsed.TotalMilliseconds;
+                    if(now/1000+skew-target>1/30d)late++;
+                    if(delta<-.067&&i!=count-1&&i%6!=0){skipped++;continue;}
                     surface.WritePixels(new Int32Rect(0,0,w,h),pixels,4*w,0);
+                    if(presented==0)startupMs=request.Elapsed.TotalMilliseconds;
+                    else maxGapMs=Math.Max(maxGapMs,now-last);
+                    last=now;presented++;
                     FrameReady?.Invoke(surface,start+i);
                 }
                 double tail=count/30d-Time();
@@ -159,10 +222,12 @@ public class Playback
             }
 
         }
-        catch(Exception ex){ if(!ct.IsCancellationRequested)Error?.Invoke(ex.Message); }
+        catch(Exception ex){ if(!ct.IsCancellationRequested)Error?.Invoke(ex.GetBaseException().Message); }
         finally
         {
             player?.Stop();player?.Dispose();
+            worker.Cancel();
+            await producer;
             if(sound!=null)
             {
 

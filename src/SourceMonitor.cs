@@ -69,8 +69,7 @@ public partial class MainWindow
     void SourceOpen(Asset a)
     {
         Pause();sourcePlayer.Stop();
-        reel=new Project{Assets=[a],Ratio=a.Width<a.Height?"9:16":"16:9"};
-        reel.Insert(a.Id);
+        reel=FrameCache.Source(a);
         sourceImage.Source=null;
         markIn=0;markOut=reel.Duration-1;
         routing=a.Kind=="audio"?"audio":a.Audio?"both":"video";

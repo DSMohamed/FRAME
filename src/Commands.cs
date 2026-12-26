@@ -69,7 +69,8 @@ public partial class MainWindow
         }
         PipeStatus.Text="MCP connected";
         if(tool=="frame_status")return Mcp.Text(new{edit.Revision,edit.Dirty,edit.FileName,edit.Selected,edit.CanUndo,edit.CanRedo,playing=playback.Playing,playhead=edit.Head,
-            fps=30,durationFrames=Doc.Duration,project=Doc,source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version="0.4.0"});
+            fps=30,durationFrames=Doc.Duration,project=Doc,engine=EngineStatus(),source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version="0.5.0"});
+        if(tool=="frame_engine"&&Get(o,"action")=="status")return EngineCommand(o);
         if(tool=="frame_motion_info")return MotionDetails(o);
         if(tool=="frame_track"&&Get(o,"action") is "reference" or "status" or "cancel")return await TrackCommand(o);
         if(tool=="frame_cancel_export")
@@ -85,7 +86,7 @@ public partial class MainWindow
             {
                 var a=p.Source(asset);
                 Require(a.Kind!="audio","Choose a visual asset.");
-                p=new Project{Assets=[a],Ratio=a.Width<a.Height?"9:16":"16:9"};p.Insert(asset);
+                p=FrameCache.Source(a);
                 if(!o.TryGetProperty("frames",out _))frames=[0];
             }
             Require(frames.Length is >0 and <=6 && frames.All(n=>n>=0&&n<p.Duration),"Request 1–6 frames inside the sequence.");
@@ -102,6 +103,7 @@ public partial class MainWindow
         if(Int(o,"revision") is int expected)Require(expected==edit.Revision,"Revision changed. Refresh frame_status before editing.");
         switch(tool)
         {
+            case "frame_engine":return EngineCommand(o);
             case "frame_source":return SourceCommand(o);
             case "frame_tracks":return TracksCommand(o);
             case "frame_link":return LinkCommand(o);

@@ -2,7 +2,7 @@
 import base64, json, os, pathlib, subprocess as sp, sys, time, uuid, math
 from array import array
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa04")).resolve()
+APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa05")).resolve()
 assert APP.parent == ROOT / "work"
 ff = APP / "MediaTools" / "ffmpeg.exe"
 probe = APP / "MediaTools" / "ffprobe.exe"
@@ -81,7 +81,7 @@ try:
     print(call("launch"),flush=True)
     if state()["dirty"]:call("project",action="save",name=testname+"-recovered")
     call("project",action="example")
-    assert init['serverInfo']['version']=='0.4.0'
+    assert init['serverInfo']['version']=='0.5.0'
     call('project',action='new')
 
     assert {"frame_source","frame_tracks","frame_link"} <= {t["name"] for t in tools}

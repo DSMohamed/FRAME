@@ -1,4 +1,4 @@
-# FRAME 0.4 and the Premiere 27.0.1 manual
+# FRAME 0.5 and the Premiere 27.0.1 manual
 
 Scope is the supplied desktop manual and the editor source. This is a capability comparison, not an independent test of Premiere or a claim of equivalent rendering. The reference directory links were not audited individually.
 
@@ -14,6 +14,7 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 | Panels | Bin, switchable source/program viewer, timeline, inspector and effect controls | Docking, simultaneous source and program panels, scopes, history panel and workspaces |
 | Tools | Selection, split, roll, ripple, slip, slide, stretch and title tools | Track selection, freehand graphics, Remix, generative extension and object segmentation |
 | Timeline | Snap, markers, trims, mute, sync locks, linked A/V pairs and dynamic tracks | Solo, record, multi-clip groups and independent edit locks |
+| Rendering and playback | Native Direct3D 11 motion compositing, CPU fallback, memory cache, read-ahead and MCP playback counters | GPU decoding, proxy workflows, disk preview files and wider GPU effect coverage |
 | Monitors | Source monitor with I/O marks, frame stepping, cut navigation, playback, preview PNG over MCP and range edits | Loop ranges, comparison and safe margins |
 | Media | Import, thumbnails, waveform and file metadata | Bins, relinking, ingest verification, proxies and metadata editing |
 | Advanced editing | Speed, opacity, keyframes, overwrite and insert | Multicam, nesting, time remapping, synchronization and text-based cuts |
@@ -23,7 +24,7 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 | Graphics and captions | Editable titles and local automatic captions | Dedicated subtitle tracks, caption sidecars, shapes and template authoring |
 | Plugins | MCP controls the editor externally | No Adobe plugin host, After Effects link, VST hosting or extension marketplace |
 | Export | MP4 H.264/AAC at 720, 1080 and 2160 short edge with NVENC or CPU | Codec profiles, bitrate choices, queue, stems, HDR, alpha and interchange |
-| Troubleshooting | Recovery and validation errors | Media diagnostics, relinking, cache management and crash reporting |
+| Troubleshooting | Recovery, renderer diagnostics, RAM cache management and validation errors | Media diagnostics, relinking and crash reporting |
 | Video effects | See inventory below | Many specialized effects remain |
 | Video transitions | 14 styles including geometric reveals | Specialized transitions remain |
 | Animation presets | Manual keyframe curves | No matching named animation preset library |

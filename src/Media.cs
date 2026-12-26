@@ -122,6 +122,8 @@ public static class Media
         string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new{c.Text,c.Size,c.Serif,c.Backdrop,c.Color,w,h}))));
         string file=Path.Combine(Storage.Cache,"frame-"+key+".png");
         if(File.Exists(file))return file;
+        var ui=System.Windows.Application.Current.Dispatcher;
+        if(!ui.CheckAccess())return ui.Invoke(()=>TitleImage(c,w,h));
         var vis=new DrawingVisual();
         using(var dc=vis.RenderOpen())
         {
@@ -240,7 +242,9 @@ public static class Media
         args.AddRange(["-t",duration]);
         return args;
     }
-    public static async Task<byte[]> Preview(Project p,int frame,int height,CancellationToken ct)
+    public static Task<byte[]> Preview(Project p,int frame,int height,CancellationToken ct,int delay=0)
+        =>FrameCache.Preview(p,frame,height,ct,delay);
+    internal static async Task<byte[]> RenderPreview(Project p,int frame,int height,CancellationToken ct)
     {
         if(Motion.Active(p))return await Compositor.Png(p,frame,height,ct);
         var args=Graph(p,frame,1,height,true,false);
