@@ -458,6 +458,9 @@ public partial class MainWindow : Window
             case Key.D when ctrl:CloneClick(null,null);break;
             case Key.Y when ctrl:case Key.Z when ctrl&&shift:RedoClick(null,null);break;
             case Key.Z when ctrl:UndoClick(null,null);break;
+            case Key.J when ctrl:PrecisionClick(null,null);break;
+            case Key.Up:case Key.Down:JumpEdit(e.Key==Key.Down,shift);break;
+            case Key.M when ctrl:Try(()=>Precision("marker",null,"V1",edit.Head,0,null,0,"Marker"));break;
             case Key.Space:PlayClick(null,null);break;
             case Key.Home:StartClick(null,null);break;
             case Key.End:EndClick(null,null);break;

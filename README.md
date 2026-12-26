@@ -1,4 +1,12 @@
-# FRAME • Video Studio 0.2
+# FRAME • Video Studio 0.3
+
+[Release history](CHANGELOG.md) · [Feature comparison](COMPARISON.md) · [MIT license](LICENSE)
+
+Open **Edit** on the timeline toolbar or press **Ctrl+J**. Pick a tool from the top menu. Offsets are signed frame counts. Roll changes the shared cut, slide moves the middle clip and adjusts both neighbors, slip changes only the source in-point, and ripple changes the selected clip’s end and shifts later clips on its track. Stretch preserves source duration by changing speed. Insert makes room, overwrite replaces the destination range, lift leaves a gap and extract closes it. All affect a single track. Existing media bounds and overlap checks apply.
+
+**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. Version 0.3 reads v1 and v2 project schemas and writes v3.
+
+MCP exposes these edits through **frame_precision**. Use frame_status to read project.markers, frame_transport to seek and frame_history to undo. All v0.2 tools remain available.
 
 Windows x64 desktop editor and local MCP server. Open **FRAME.exe** in its current folder. Keep **MediaTools** and **Example** beside it. The app needs write access to this folder to store projects, renders and recovery data.
 
@@ -67,10 +75,10 @@ Click the eye or audio symbol beside a track to disable that track for both play
 
 The stdio server is built into the executable. It connects to the desktop app via a Windows named pipe for the current account. It does not start a web server. The server can read local media that a client requests, return frames and transcripts, modify the open timeline and create files. Use it with trusted clients. Speech processing and rendering are local. When using an AI client, any preview images, paths or transcript text requested by that client can be sent to the client's model.
 
-For this installation the executable is `E:\FRAME\outputs\v0.2\FRAME.exe`. If registering it on another machine, change the path as needed.
+For this installation the executable is `E:\FRAME\outputs\v0.3\FRAME.exe`. If registering it on another machine, change the path as needed.
 
 ```powershell
-codex mcp add frame -- "E:\FRAME\outputs\v0.2\FRAME.exe" --mcp
+codex mcp add frame -- "E:\FRAME\outputs\v0.3\FRAME.exe" --mcp
 codex mcp get frame
 ```
 
@@ -128,4 +136,5 @@ Source and scripts live in the E:\FRAME project root. From the project root, run
 
 ## Components
 
-The Windows runtime, FFmpeg and whisper.cpp notices are in MediaTools. Media processing uses Gyan FFmpeg Essentials 9.0.2 as separate command-line programs. Speech uses ggml-org/whisper.cpp build b5907 and the multilingual ggml-base.bin model from ggerganov/whisper.cpp. Audio playback uses NAudio.Core and NAudio.WinMM 2.2.1. OpenCvSharp and OpenCV are included under Apache 2.0. See the included notices. This is a local unsigned build for personal use.
+The Windows runtime, FFmpeg and whisper.cpp notices are in MediaTools. Media processing uses Gyan FFmpeg Essentials 9.0.2 as separate command-line programs. Speech uses ggml-org/whisper.cpp build b5907 and the multilingual ggml-base.bin model from ggerganov/whisper.cpp. Audio playback uses NAudio.Core and NAudio.WinMM 2.2.1. OpenCvSharp and OpenCV are included under Apache 2.0. See the included notices. Original FRAME code is MIT licensed. Dependencies retain their own licenses. Local builds are unsigned.
+

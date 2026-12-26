@@ -147,6 +147,13 @@ public sealed class Timeline : FrameworkElement
             DrawClip(d,c,c.Id==Editor.Selected,doc.Muted.Contains(c.Track));
         }
         if(ghost!=null)DrawClip(d,ghost,true,false);
+        foreach(var cue in doc.Markers){
+            double xx=X(cue.Frame);
+            if(xx<Left||xx>ActualWidth)continue;
+            Line(d,B("6BEAC3"),xx,1,xx,Top,3);
+            d.DrawRectangle(B("143E38"),null,new Rect(xx+1,0,92,15));
+            Label(d,cue.Label,xx+4,7,B("92FFCC"),11,86);
+        }
         double pos=Math.Round(X(Editor.Head))+.5;
         var accent=B("FF8054");
         Line(d,accent,pos,0,pos,ActualHeight,1.5);

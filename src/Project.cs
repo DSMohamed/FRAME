@@ -92,14 +92,15 @@ public class Project
 {
     public static readonly string[] Tracks = ["T","V2","V1","A1","A2"];
     public static readonly string[] Ratios = ["16:9", "9:16", "1:1", "4:5"];
-    public int Version {get; set;} = 2;
+    public int Version {get; set;} = 3;
+    public List<Cue> Markers {get;set;}=[];
     public string Name {get;set;} = "Untitled";
     public string Ratio {get;set;} = "16:9";
     public List<Asset> Assets {get;set;} = [];
     public List<Clip> Clips {get;set;} = [];
     public List<string> Muted {get;set;} = [];
     [JsonIgnore] public int Duration => Clips.Count == 0 ? 0 : Clips.Max(c => c.End);
-    public Project Clone() => new() { Name=Name, Ratio=Ratio, Assets=[..Assets], Clips=Clips.Select(c=>c with {}).ToList(), Muted=[..Muted] };
+    public Project Clone() => new() { Markers=[..Markers], Name=Name, Ratio=Ratio, Assets=[..Assets], Clips=Clips.Select(c=>c with {}).ToList(), Muted=[..Muted] };
     public Clip Find(string? id) => Clips.FirstOrDefault(c=>c.Id==id) ?? throw new InvalidOperationException("Select an existing clip.");
     public Asset Source(string? id) => Assets.FirstOrDefault(a=>a.Id==id) ?? throw new InvalidOperationException("Media not found.");
     public string Label(Clip c) => c.IsTitle ? c.Text.ReplaceLineEndings(" ") : Source(c.Media).Name;
@@ -151,7 +152,7 @@ public class Project
     }
     public void Validate(bool files=false)
     {
-        Format.Require(Version==2 && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
+        Format.Require(Version==3 && Markers.All(m=>m.Frame is >=0 and <=2592000 && m.Label.Length<=100) && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
         Format.Require(Assets.Count<=2048 && Clips.Count<=5000, "This project exceeds the clip limit.");
         var ids = new HashSet<string>();
         foreach(var a in Assets)
@@ -203,7 +204,7 @@ public class Project
             if(a.Path==Path.GetFileName(a.Path))
                 p.Assets[i]=a with { Path=Path.Combine(Path.GetDirectoryName(file)!,a.Path) };
         }
-        if(p.Version==1)p.Version=2;
+        if(p.Version is 1 or 2)p.Version=3;
         p.Validate(true);
         return p;
     }

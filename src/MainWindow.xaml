@@ -131,6 +131,7 @@
             <Button x:Name="TrashButton" Click="DeleteClick" ToolTip="Delete  ·  Del    /    Ripple delete  ·  Shift+Del"><f:Icon Kind="trash"/></Button>
             <Border Style="{StaticResource Separator}"/>
             <Button Click="TextClick" ToolTip="Insert title  ·  T"><StackPanel Orientation="Horizontal"><f:Icon Kind="text" Margin="0,0,5,0"/><TextBlock Text="Title" FontSize="12" VerticalAlignment="Center"/></StackPanel></Button>
+            <Button Click="PrecisionClick" Content="Edit" ToolTip="Precision edits and markers · Ctrl+J" FontSize="12"/>
             <Button Click="SpeechClick" x:Name="SpeechButton" ToolTip="Generate captions or remove silence in the selected clip" FontSize="12" Content="Speech"/>
             <Button Click="TrackClick" x:Name="TrackingButton" ToolTip="Track an object in the selected video" FontSize="12" Content="Track"/>
             <Button Click="SnapClick" x:Name="SnapButton" Margin="6,0,0,0" ToolTip="Snap to edges and playhead  ·  N" Foreground="{StaticResource Accent}" Background="#392A29"><f:Icon Kind="snap"/></Button>

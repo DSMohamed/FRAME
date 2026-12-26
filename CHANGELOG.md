@@ -1,0 +1,26 @@
+# FRAME releases
+
+The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-edit history did not exist before Git initialization. Historical Windows builds were tested locally. The public tags contain source, not packaged installers.
+
+## v0.3.0 • Precision editing
+
+- Added Edit (Ctrl+J), signed roll, slip, slide, ripple trims, rate stretch, insert, overwrite, lift and extract. Ctrl+M places a marker, Up/Down jump between cuts and Shift+Up/Down jump between markers.
+- Added frame_precision, exposed markers in frame_status and upgraded projects to schema 3. Save a new copy before upgrading old projects.
+- Tested the published Windows build over MCP with tests/precision.py. Verified new edit operations, duration changes, undo, marker save/reopen/removal and Adrift preview.
+- Known limits include single-track edits, fixed timeline markers and no source monitor. Stretch needs room on its track. Insufficient source handles and overlaps are rejected. Still fixed at 30 fps and five tracks. Full Premiere parity remains open.
+
+## v0.2.0 • Motion
+
+- Added curves, 26 parameters, tracking, 14 transitions, looks, frame_motion_info, frame_motion and frame_track. Schema 2 reads schema 1.
+- Motion and original integration suites passed on Windows x64. Controlled balloon tracking stayed within one pixel at tracking resolution. Real subjects can drift or disappear. Inspect every privacy blur. Tracking paths require regeneration after reframing.
+- Effects use CPU compositing. Hardware encoding does not remove the cost of filtering.
+
+## v0.1.0 • First editor
+
+- Added the WPF timeline, shared MCP engine, FFmpeg playback and export, local Whisper captions, project recovery and sample generator.
+- Fixed duplicate startup handling, unreadable panel text, paused fade timing, and a black final slow-motion frame. Regression checks covered playback, 30 cuts, audio levels, frame comparisons, transcription and cancellation.
+- Projects reference source files. Moving originals breaks those references. No dynamic track count, proxy manager or professional interchange.
+
+## Release procedure
+
+For every release update the README, this log and the comparison. Record commands run, test environment, failures, fixes, remaining issues and migration steps. Never include private media, absolute user paths, credentials or raw logs. Commit each coherent change, tag the release and push commits and tags to DSMohamed/FRAME. Verify the remote revision. Keep third-party licenses separate from the MIT grant.

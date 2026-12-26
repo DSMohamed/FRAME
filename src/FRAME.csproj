@@ -14,7 +14,7 @@
     <ApplicationIcon>FRAME.ico</ApplicationIcon>
     <AssemblyName>FRAME</AssemblyName>
     <RootNamespace>Frame</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Product>FRAME Video Studio</Product>
   </PropertyGroup>

@@ -67,7 +67,7 @@ public partial class MainWindow
         }
         PipeStatus.Text="MCP connected";
         if(tool=="frame_status")return Mcp.Text(new{edit.Revision,edit.Dirty,edit.FileName,edit.Selected,edit.CanUndo,edit.CanRedo,playing=playback.Playing,playhead=edit.Head,
-            fps=30,durationFrames=Doc.Duration,project=Doc,export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version="0.2.0"});
+            fps=30,durationFrames=Doc.Duration,project=Doc,export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version="0.3.0"});
         if(tool=="frame_motion_info")return MotionDetails(o);
         if(tool=="frame_track"&&Get(o,"action") is "reference" or "status" or "cancel")return await TrackCommand(o);
         if(tool=="frame_cancel_export")
@@ -100,6 +100,7 @@ public partial class MainWindow
         if(Int(o,"revision") is int expected)Require(expected==edit.Revision,"Revision changed. Refresh frame_status before editing.");
         switch(tool)
         {
+            case "frame_precision":return PrecisionCommand(o);
             case "frame_track":return await TrackCommand(o);
             case "frame_motion":return MotionCommand(o.GetProperty("operations"));
             case "frame_speech":
