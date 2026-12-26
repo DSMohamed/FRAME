@@ -14,11 +14,14 @@
     <ApplicationIcon>FRAME.ico</ApplicationIcon>
     <AssemblyName>FRAME</AssemblyName>
     <RootNamespace>Frame</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Product>FRAME Video Studio</Product>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="OpenCvSharp4" Version="4.13.0.20261107" />
+    <PackageReference Include="OpenCvSharp4.runtime.win.slim" Version="4.13.0.20261107" />
     <Using Include="System.IO" />
     <Using Include="System.Text.Json" />
     <Using Include="System.Text.Json.Serialization" />

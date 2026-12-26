@@ -20,6 +20,9 @@ sealed class Decoder(Project project,int start,bool video,int bytesPerFrame,Canc
         public void Dispose(){stop.Dispose();Media.Stop(process);process.Dispose();}
     }
     Reader? current,next;
+    Compositor? compositor;
+    int frame=start;
+    readonly bool animated=video&&Motion.Active(project);
     Reader Open()
     {
         ct.ThrowIfCancellationRequested();
@@ -32,6 +35,13 @@ sealed class Decoder(Project project,int start,bool video,int bytesPerFrame,Canc
     public async Task<int> Read(byte[] buffer)
     {
         ct.ThrowIfCancellationRequested();
+        if(animated){
+            await Task.Run(()=>{
+                compositor??=new Compositor(project,360,ct);
+                compositor.Render(frame++,buffer);
+            },ct);
+            return buffer.Length;
+        }
         if(current==null || current.Left==0)
         {
             current?.Dispose();current=next;next=null;
@@ -50,7 +60,7 @@ sealed class Decoder(Project project,int start,bool video,int bytesPerFrame,Canc
         current.Left-=n;
         return n;
     }
-    public void Dispose(){current?.Dispose();next?.Dispose();}
+    public void Dispose(){current?.Dispose();next?.Dispose();compositor?.Dispose();}
 }
 
 public class Playback
@@ -98,8 +108,8 @@ public class Playback
             var pixels=new byte[w*h*4];
             using var video=new Decoder(p,start,true,pixels.Length,ct);
             {
-                var firstRead=video.Read(pixels);
-                if(!muted && p.Clips.Any(c=>c.End>start && c.Media!=null && p.Source(c.Media).Audio && c.Gain>0 && !p.Muted.Contains(c.Track)))
+                await video.Read(pixels);
+                if(!muted && p.Clips.Any(c=>c.End>start && c.Media!=null && p.Source(c.Media).Audio && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain")) && !p.Muted.Contains(c.Track)))
                 {
                     sound=new Decoder(p,start,false,6400,ct);
                     var buf=new BufferedWaveProvider(new WaveFormat(48000,16,2)){BufferDuration=TimeSpan.FromSeconds(2)};
@@ -123,7 +133,6 @@ public class Playback
                     }
                     catch(Exception){player?.Dispose();player=null;Error?.Invoke("Audio output unavailable. Playing muted.");}
                 }
-                await firstRead;
                 ct.ThrowIfCancellationRequested();
                 player?.Play();
                 var watch=Stopwatch.StartNew();

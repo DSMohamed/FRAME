@@ -67,7 +67,9 @@ public partial class MainWindow
         }
         PipeStatus.Text="MCP connected";
         if(tool=="frame_status")return Mcp.Text(new{edit.Revision,edit.Dirty,edit.FileName,edit.Selected,edit.CanUndo,edit.CanRedo,playing=playback.Playing,playhead=edit.Head,
-            fps=30,durationFrames=Doc.Duration,project=Doc,export=ExportState(),speech=speechState});
+            fps=30,durationFrames=Doc.Duration,project=Doc,export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version="0.2.0"});
+        if(tool=="frame_motion_info")return MotionDetails(o);
+        if(tool=="frame_track"&&Get(o,"action") is "reference" or "status" or "cancel")return await TrackCommand(o);
         if(tool=="frame_cancel_export")
         {
             Require(rendering,"No export running.");exportStop?.Cancel();return Mcp.Text(new{cancelling=true});
@@ -98,6 +100,8 @@ public partial class MainWindow
         if(Int(o,"revision") is int expected)Require(expected==edit.Revision,"Revision changed. Refresh frame_status before editing.");
         switch(tool)
         {
+            case "frame_track":return await TrackCommand(o);
+            case "frame_motion":return MotionCommand(o.GetProperty("operations"));
             case "frame_speech":
                 string operation=Get(o,"action");
                 if(operation=="cancel")speechStop?.Cancel();
@@ -112,6 +116,7 @@ public partial class MainWindow
                         edit.Open(new Project{Name=Opt(o,"name")??"Untitled",Ratio=Opt(o,"ratio")??"16:9"});
                         TimelineView.Fit();File.Delete(Previous);break;
                     case "example":OpenDemo();break;
+                    case "showcase":OpenShowcase();break;
                     case "open":OpenFile(Local(Get(o,"path")));break;
                     case "save":edit.Save(Target(o,true),false);Atomic(Previous,edit.FileName!);break;
                     default:throw new InvalidOperationException("Unknown project action.");

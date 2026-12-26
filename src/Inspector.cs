@@ -37,6 +37,7 @@ public partial class MainWindow
     }
     void BuildInspector()
     {
+        updateCurve=null;
         Inspector.Children.Clear();
         if(edit.Active is not {} c)
         {
@@ -49,6 +50,20 @@ public partial class MainWindow
             Inspector.Children.Add(Label($"Duration     {TC(Doc.Duration)}\nMedia          {Doc.Assets.Count} files\nPlayback     30 fps"));
             return;
         }
+        if(c.Track.StartsWith('A')&&inspectorTab>1)inspectorTab=0;
+        var tabs=new Grid{Margin=new Thickness(-4,-5,-4,10)};
+        var headings=new[]{"Clip","Motion","Effects","Transitions"};
+        for(int index=0;index<(c.Track.StartsWith('A')?2:4);index++)
+        {
+            int i=index;
+            tabs.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(new[]{6,8,8,12}[i],GridUnitType.Star)});
+            var tab=ActionButton(headings[i],()=>{inspectorTab=i;BuildInspector();InspectorScroll.ScrollToTop();});
+            tab.ToolTip=new[]{"Clip settings","Keyframes and easing","Color looks and effects","Incoming transitions"}[i];
+            tab.Margin=new Thickness(1,0,1,0);tab.FontSize=12;tab.Padding=new Thickness(2,3,2,3);
+            tab.Foreground=ColorOf(i==inspectorTab?"Accent":"Dim");tab.BorderBrush=ColorOf(i==inspectorTab?"Accent":"Line");
+            Grid.SetColumn(tab,i);tabs.Children.Add(tab);
+        }
+        Inspector.Children.Add(tabs);
         var name=Label(Doc.Label(c),true);
         name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;name.ToolTip=Doc.Label(c);
         Inspector.Children.Add(name);
@@ -83,6 +98,14 @@ public partial class MainWindow
             input.LostKeyboardFocus+=(_,_)=>{if(input.IsLoaded)Commit();};
             input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){Commit();TimelineView.Focus();e.Handled=true;}};
             Inspector.Children.Add(grid);
+        }
+        if(inspectorTab==1){BuildMotion(c);return;}
+        if(inspectorTab==2){BuildEffects(c,Number);return;}
+        if(inspectorTab==3){BuildTransitions(c);return;}
+        if(c.Keys.Length>0)
+        {
+            var keyed=ActionButton($"◆   {c.Keys.Length} keyframes   ·   Edit motion",()=>{inspectorTab=1;BuildInspector();InspectorScroll.ScrollToTop();});
+            keyed.Foreground=ColorOf("Accent");Inspector.Children.Add(keyed);
         }
         if(c.IsTitle)
         {
@@ -154,12 +177,13 @@ public partial class MainWindow
     {
         if(edit.Active is not {} c)return;
         SetClip(c,t=>{
-            t.X=t.Y=t.Brightness=0;t.Gain=t.Opacity=t.Zoom=t.Saturation=1;t.FadeIn=t.FadeOut=0;
+            ResetEffects(t);
             if(t.IsTitle){t.Backdrop=t.Serif=false;t.Color="#FFFFFF";t.Size=72;}
         });
     }
     void Dialog(string title)
     {
+        DialogPanel.Width=434;
         Pause();
         Curtain.Visibility=Visibility.Visible;
         DialogTitle.Text=title;DialogContent.Children.Clear();
@@ -221,7 +245,8 @@ public partial class MainWindow
         DialogContent.Children.Add(new TextBlock{Text="Ctrl+N / O / S     New / Open / Save\nCtrl+Shift+S       Save a copy\nCtrl+I / E         Import / Export\nCtrl+Z / Y         Undo / Redo\nSpace              Play or pause\n← / →              Step one frame\nShift+← / →        Step one second\nHome / End         Jump to start / end\nS / T              Split / Add title\nDel / Shift+Del    Delete / Ripple on track\nCtrl+D             Duplicate\nF / M              Fullscreen / Mute preview\nN / Alt+drag       Snap / Ignore snapping\nCtrl+wheel / \\     Zoom / Fit timeline",
             FontFamily=new FontFamily("Consolas"),FontSize=14,LineHeight=21,Margin=new Thickness(0,0,0,14)});
         DialogContent.Children.Add(Label("Double-click media to append, or drag it to a track. Drag clip edges to trim. Click a track icon to hide and silence it. Project files reference your original media."));
-        DialogContent.Children.Add(ActionButton("Open Afterglow example",()=>{DismissClick(null,null);if(CanReplace())OpenDemo();}));
+        if(File.Exists(Storage.Showcase))DialogContent.Children.Add(ActionButton("Adrift   ·   motion and tracking",()=>{DismissClick(null,null);if(CanReplace())OpenShowcase();}));
+        DialogContent.Children.Add(ActionButton("Afterglow   ·   basic timeline",()=>{DismissClick(null,null);if(CanReplace())OpenDemo();}));
         DialogContent.Children.Add(ActionButton("Done",()=>DismissClick(null,null),true));
     }
     CancellationTokenSource? exportStop;

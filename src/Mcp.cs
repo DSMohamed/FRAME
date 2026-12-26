@@ -71,6 +71,17 @@ public static class Mcp
         var lengthFrames=Field("integer","Duration in frames, minimum 1.");
         var track=Choices(Project.Tracks);
         var ratio=Choices(Project.Ratios);
+        var property=Choices(Motion.Parameters.Select(p=>p.Name).ToArray());
+        var ease=Choices(Motion.Easings);
+        var frame=Field("integer","Local frame index relative to the clip start, beginning at 0.");
+        var control=Field("number","Custom Bézier control value. X is 0–1. Y is -2 to 3.");
+        var motionOp=Obj(new{
+            op=Choices("key","moveKey","removeKey","clearKeys","effect","clearEffect","preset","resetEffects","transition"),
+            clipId,property,frame,value=Field("number","Parameter value. See frame_motion_info for ranges."),ease,
+            toFrame=Field("integer","Local destination frame for moveKey."),x1=control,y1=control,x2=control,y2=control,
+            preset=Choices(Motion.Presets),style=Choices(Motion.Transitions),lengthFrames
+        },"op","clipId");
+        var box=Obj(new{left=Field("number","Normalized left edge."),top=Field("number","Normalized top edge."),width=Field("number","Fraction of canvas width."),height=Field("number","Fraction of canvas height.")},"left","top","width","height");
         var op=Obj(new{
             op=Choices("add","title","update","split","delete","mute","format","remove_asset"),
             clipId,assetId,track,startFrame,lengthFrames,ratio,
@@ -88,9 +99,12 @@ public static class Mcp
             muted=Field("boolean","Hide and silence this entire track.")
         },"op");
         return [
+            Tool("frame_motion_info","List supported effect and keyframe properties, ranges, easing curves, presets and transitions. With clipId, inspect curves and evaluated values at a clip-local frame.",Obj(new{clipId,frame}),true),
+            Tool("frame_motion","Apply one undoable batch. key sets property/frame/value with outgoing ease and optional Bézier x1,y1,x2,y2. moveKey needs toFrame. removeKey removes one. clearKeys omits property for all. effect sets a static property/value, overridden by keys. clearEffect resets it and its keys. preset sets a base look. transition sets the incoming style, lengthFrames (1–300) and ease. none removes it. Positions and times are relative to the clip.",Obj(new{operations=new{type="array",items=motionOp,minItems=1,maxItems=1000},revision=rev},"operations")),
+            Tool("frame_track","Track a region of a video. reference returns the isolated clip PNG at timeline startFrame. start takes clipId, box in normalized canvas coordinates, optional timeline startFrame and lengthFrames (2–1800). Modes analyze, blur, label or follow. follow replaces X/Y keys in the range on targetClipId (T or V2). Poll status or cancel. apply reuses an analyze result on the same revision. Check partial results for target loss.",Obj(new{action=Choices("reference","start","status","apply","cancel"),mode=Choices("analyze","blur","label","follow"),clipId,box,startFrame,lengthFrames,targetClipId=clipId,text=Field("string","New label text."),dx=Field("number","Label offset in half-widths."),dy=Field("number","Label offset in half-heights."),strength=Field("number","Blur strength 1–80."),includePoints=Field("boolean","Request full tracked path on status."),revision=rev},"action")),
             Tool("frame_launch","Start the local FRAME desktop editor or focus its window.",Obj(new{})),
             Tool("frame_status","Read the live project, media, track settings, clips, playhead, revision and export status. Start and length are frames at 30 fps. In is seconds.",Obj(new{}),true),
-            Tool("frame_project","Create, open or save a .frame project. Save writes a new file under Studio/Projects. New/open require no unsaved changes. Pass path for open.",Obj(new{action=Choices("new","open","save","example"),name,path=Field("string","Absolute local .frame path."),ratio,revision=rev},"action")),
+            Tool("frame_project","Create, open or save a .frame project. Save writes a new file under Studio/Projects. New/open require no unsaved changes. Use showcase for Adrift or example for Afterglow.",Obj(new{action=Choices("new","open","save","example","showcase"),name,path=Field("string","Absolute local .frame path."),ratio,revision=rev},"action")),
             Tool("frame_import","Import local video, audio or stills. Set append=true to also place in order on V1 or A1.",Obj(new{paths=new{type="array",items=new{type="string"},minItems=1,maxItems=32},append=Field("boolean","Also append to timeline."),revision=rev},"paths")),
             Tool("frame_edit","Apply operations atomically as one undo step. Add uses assetId, title uses text, update/split/delete use clipId. Split at startFrame. Mute needs track and muted, format needs ratio. Times are integer frames. V2 overlays V1, T holds titles, A1/A2 mix audio. Same-track overlaps rejected.",Obj(new{operations=new{type="array",items=op,minItems=1,maxItems=150},revision=rev},"operations")),
             Tool("frame_history","Undo or redo one timeline change.",Obj(new{action=Choices("undo","redo"),revision=rev},"action")),
@@ -139,8 +153,8 @@ public static class Mcp
                     case "initialize":
                         string? requested=msg.GetProperty("params").GetProperty("protocolVersion").GetString();
                         result=new{protocolVersion=requested is "2024-11-05" or "2025-03-26" or "2025-06-18" or "2025-11-25"?requested:"2025-11-25",
-                            capabilities=new{tools=new{listChanged=false}},serverInfo=new{name="frame",version="0.1.0"},
-                            instructions="Use frame_launch, then frame_status. Check revision before editing. Time units are frames at 30 fps. Use frame_preview to check edits."};break;
+                            capabilities=new{tools=new{listChanged=false}},serverInfo=new{name="frame",version="0.2.0"},
+                            instructions="Use frame_launch, then frame_status. Check revision before editing. At 30 fps, frame_motion keyframes are clip-local, frame_track uses timeline time. Inspect frame_motion_info for ranges and frame_preview for results."};break;
                     case "ping":result=new{};break;
                     case "tools/list":result=new{tools=Catalog()};break;
                     case "tools/call":result=await Call(msg.GetProperty("params"));break;

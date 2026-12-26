@@ -14,6 +14,7 @@ public static class Storage
     public static string Exports => Path.Combine(Root,"Exports");
     public static string Recovery => Path.Combine(Root,"Recovery.frame");
     public static string Demo => Path.Combine(AppContext.BaseDirectory,"Example","Afterglow.frame");
+    public static string Showcase => Path.Combine(AppContext.BaseDirectory,"Example","Adrift.frame");
     public static void Init()
     {
         foreach(var d in new[]{Cache,Projects,Exports}) Directory.CreateDirectory(d);
@@ -32,8 +33,22 @@ public static class Media
     {
         var psi = new ProcessStartInfo(Tool(name)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
             RedirectStandardError=true,RedirectStandardInput=stdin,StandardErrorEncoding=Encoding.UTF8,WorkingDirectory=Storage.Cache};
+        // Volume envelopes on several clips can exceed the Windows command length.
+        int graph=args.IndexOf("-filter_complex");
+        string? filterFile=null;
+        if(graph>=0 && args.Sum(s=>s.Length+3)>23000){
+            filterFile=Path.Combine(Storage.Cache,"graph-"+Id()+".txt");
+            File.WriteAllText(filterFile,args[graph+1]);
+            args[graph]="-/filter_complex";args[graph+1]=filterFile;
+        }
         foreach(var arg in args)psi.ArgumentList.Add(arg);
-        return Process.Start(psi)??throw new IOException("Couldn't start "+name);
+        void Release(){if(filterFile!=null)try{File.Delete(filterFile);}catch(IOException){}}
+        try{
+            var process=Process.Start(psi)??throw new IOException("Couldn't start "+name);
+            if(filterFile!=null){process.Exited+=(_,_)=>Release();process.EnableRaisingEvents=true;}
+            return process;
+        }
+        catch{Release();throw;}
     }
     public static void Stop(Process p)
     {
@@ -102,7 +117,7 @@ public static class Media
         args.AddRange(["-frames:v","1","-c:v","png","-f","image2pipe","pipe:1"]);
         return Bitmap(await Run(args,ct));
     }
-    static string TitleImage(Clip c,int w,int h)
+    internal static string TitleImage(Clip c,int w,int h)
     {
         string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new{c.Text,c.Size,c.Serif,c.Backdrop,c.Color,w,h}))));
         string file=Path.Combine(Storage.Cache,"frame-"+key+".png");
@@ -156,7 +171,7 @@ public static class Media
         {
             var source=c.IsTitle?null:doc.Source(c.Media);
             bool visual=video && !c.Track.StartsWith('A');
-            bool sound=audio && source?.Audio==true && c.Gain>0;
+            bool sound=audio && source?.Audio==true && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain"));
             if(!visual && !sound)continue;
             int offset=Math.Max(0,first-c.Start);
             int start=Math.Max(0,c.Start-first);
@@ -205,7 +220,7 @@ public static class Media
                 if(c.Speed<.5)chain+=$"atempo=0.5,atempo={Num(c.Speed*2)},";
                 else if(c.Speed>2)chain+=$"atempo=2,atempo={Num(c.Speed/2)},";
                 else if(c.Speed!=1)chain+=$"atempo={Num(c.Speed)},";
-                chain+=$"atrim=end_sample={len*1600L},volume={Num(c.Gain)},asetpts=PTS-STARTPTS+{Sec(offset)}/TB,";
+                chain+=$"atrim=end_sample={len*1600L},{Motion.Volume(c,offset)},asetpts=PTS-STARTPTS+{Sec(offset)}/TB,";
                 if(fi>0)chain+=$"afade=t=in:st=0:d={Sec(fi)},";
                 if(fo>0)chain+=$"afade=t=out:st={Sec(c.Length-fo)}:d={Sec(fo)},";
                 chain+=$"asetpts=PTS-STARTPTS,adelay=delays={start*1600L}S:all=1[a{++a}]";
@@ -227,6 +242,7 @@ public static class Media
     }
     public static async Task<byte[]> Preview(Project p,int frame,int height,CancellationToken ct)
     {
+        if(Motion.Active(p))return await Compositor.Png(p,frame,height,ct);
         var args=Graph(p,frame,1,height,true,false);
         args.AddRange(["-frames:v","1","-c:v","png","-f","image2pipe","pipe:1"]);
         var bytes=await Run(args,ct);
@@ -277,7 +293,8 @@ public static class Media
             foreach(var (first,count) in parts)
             {
                 ct.ThrowIfCancellationRequested();
-                var args=Graph(p,first,count,height,true,true);
+                bool animated=Motion.Active(p);
+                var args=Graph(p,first,count,height,!animated,true);
                 if(gpu)args.AddRange(["-c:v","h264_nvenc","-preset","p4","-rc","vbr","-cq","19","-b:v","0"]);
                 else args.AddRange(["-c:v","libx264","-threads","6","-preset","veryfast","-crf","18"]);
                 args.AddRange(["-pix_fmt","yuv420p","-ar","48000","-progress","pipe:1","-nostats"]);
@@ -290,9 +307,14 @@ public static class Media
                     args.AddRange(["-bf","0","-video_track_timescale","90000","-c:a","pcm_s16le",file]);
                 }
                 else args.AddRange(["-c:a","aac","-b:a","192k","-movflags","+faststart",tmp]);
-                await Run(args,ct,progress:line=>{
+                void Update(string line){
                     if(line.StartsWith("frame=")&&int.TryParse(line[6..],out int n))progress(Math.Clamp((double)(first+n)/p.Duration,0,.999));
-                });
+                }
+                if(animated){
+                    IProgress<string> report=new Progress<string>(Update);
+                    await Compositor.Encode(p,first,count,height,args,report.Report,ct);
+                }
+                else await Run(args,ct,progress:Update);
             }
             if(split)
             {

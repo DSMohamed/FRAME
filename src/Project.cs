@@ -68,10 +68,20 @@ public record Clip
     public int Size {get;set;} = 72;
     public bool Backdrop {get;set;}
     public bool Serif {get;set;}
+    public KeyPoint[] Keys {get;set;} = [];
+    public Dictionary<string,double> Effects {get;set;} = [];
+    public string Transition {get;set;} = "none";
+    public int TransitionFrames {get;set;} = 15;
+    public string TransitionEase {get;set;} = "smooth";
+    public void ShiftKeys(int delta)
+    {
+        if(delta!=0 && Keys.Length>0) Keys=Keys.Select(k=>k with {Frame=k.Frame+delta}).ToArray();
+    }
     [JsonIgnore] public int End => Start + Length;
     [JsonIgnore] public bool IsTitle => Track == "T";
     public void TrimLeft(int at)
     {
+        ShiftKeys(Start-at);
         if (Media != null) In = Math.Max(0, In + (at - Start) * Speed / Format.Fps);
         Length -= at - Start;
         Start = at;
@@ -82,7 +92,7 @@ public class Project
 {
     public static readonly string[] Tracks = ["T","V2","V1","A1","A2"];
     public static readonly string[] Ratios = ["16:9", "9:16", "1:1", "4:5"];
-    public int Version {get; set;} = 1;
+    public int Version {get; set;} = 2;
     public string Name {get;set;} = "Untitled";
     public string Ratio {get;set;} = "16:9";
     public List<Asset> Assets {get;set;} = [];
@@ -120,7 +130,7 @@ public class Project
     {
         var c=Find(id);
         Format.Require(at>c.Start && at<c.End,"Move the playhead inside the clip to split.");
-        var b=c with { Id=Format.Id(), FadeIn=0 };
+        var b=c with { Id=Format.Id(), FadeIn=0, Transition="none" };
         b.TrimLeft(at);
         c.Length=at-c.Start;
         c.FadeOut=0;
@@ -141,7 +151,7 @@ public class Project
     }
     public void Validate(bool files=false)
     {
-        Format.Require(Version==1 && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
+        Format.Require(Version==2 && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
         Format.Require(Assets.Count<=2048 && Clips.Count<=5000, "This project exceeds the clip limit.");
         var ids = new HashSet<string>();
         foreach(var a in Assets)
@@ -158,6 +168,7 @@ public class Project
                 c.X is >=-1 and <=1 && c.Y is >=-1 and <=1 && c.Opacity is >=0 and <=1 &&
                 c.Brightness is >=-.5 and <=.5 && c.Saturation is >=0 and <=3 && c.In is >=0 and <=86400 &&
                 c.FadeIn is >=0 and <=1800 && c.FadeOut is >=0 and <=1800, "Clip settings outside allowed range.");
+            Motion.Validate(c);
             if(c.IsTitle)
             {
                 Format.Require(c.Media==null && !string.IsNullOrWhiteSpace(c.Text) && c.Text.Length<=500 &&
@@ -192,6 +203,7 @@ public class Project
             if(a.Path==Path.GetFileName(a.Path))
                 p.Assets[i]=a with { Path=Path.Combine(Path.GetDirectoryName(file)!,a.Path) };
         }
+        if(p.Version==1)p.Version=2;
         p.Validate(true);
         return p;
     }

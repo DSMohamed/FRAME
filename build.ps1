@@ -1,25 +1,27 @@
-param([switch]$Restore, [switch]$Publish)
+param([switch]$Restore, [switch]$Publish, [string]$ProjectRoot=$PSScriptRoot)
 $ErrorActionPreference='Stop'
-Set-Location $PSScriptRoot
-$env:DOTNET_ROOT="$PSScriptRoot\tools\dotnet"
-$env:DOTNET_CLI_HOME="$PSScriptRoot\work\dotnet-home"
+Set-Location $ProjectRoot
+$PSScriptRootForSources=$PSScriptRoot
+$ProjectFile=Join-Path $PSScriptRootForSources 'src\FRAME.csproj'
+$env:DOTNET_ROOT="$ProjectRoot\tools\dotnet"
+$env:DOTNET_CLI_HOME="$ProjectRoot\work\dotnet-home"
 $env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
 $env:DOTNET_NOLOGO='1'
-$env:NUGET_PACKAGES="$PSScriptRoot\work\packages"
-$env:TEMP=$env:TMP="$PSScriptRoot\work\temp"
+$env:NUGET_PACKAGES="$ProjectRoot\work\packages"
+$env:TEMP=$env:TMP="$ProjectRoot\work\temp"
 New-Item -Type Directory -Force $env:TEMP | Out-Null
 $dotnet="$env:DOTNET_ROOT\dotnet.exe"
 if($Restore) {
-  & $dotnet restore src/FRAME.csproj --source 'https://api.nuget.org/v3/index.json'
+  & $dotnet restore $ProjectFile --source 'https://api.nuget.org/v3/index.json'
   if ($LASTEXITCODE) {throw 'Restore failed'}
   return
 }
-$dest='work\debug'
+$dest='work\debug02'
 if($Publish) {
-  $dest='outputs'
-  & $dotnet publish src/FRAME.csproj -c Release --no-restore -o $dest
+  $dest='outputs\v0.2'
+  & $dotnet publish $ProjectFile -c Release --no-restore -o $dest
 } else {
-  & $dotnet build src/FRAME.csproj --no-restore -o $dest --self-contained false -p:PublishSingleFile=false
+  & $dotnet build $ProjectFile --no-restore -o $dest --self-contained false -p:PublishSingleFile=false
 }
 if ($LASTEXITCODE) {throw 'Build failed'}
 $ff='tools\ffmpeg-9.0.2-essentials_build'
@@ -42,10 +44,10 @@ if(!(Test-Path "$dest\MediaTools\ggml-base.bin")){
 Copy-Item 'tools\dotnet\LICENSE.txt' "$dest\MediaTools\dotnet-LICENSE.txt" -Force
 Copy-Item 'tools\dotnet\ThirdPartyNotices.txt' "$dest\MediaTools\dotnet-Notices.txt" -Force
 Copy-Item NAudio-LICENSE.txt "$dest\MediaTools\NAudio-LICENSE.txt" -Force
-if(Test-Path README.md){Copy-Item README.md -Destination "$dest\README.md" -Force}
-if($Publish){
-  if(!(Test-Path 'work\debug\Example\Afterglow.frame')){throw 'Generate the example project first.'}
+Copy-Item OpenCV-LICENSE.txt "$dest\MediaTools\OpenCV-LICENSE.txt" -Force
+Copy-Item "$PSScriptRootForSources\README.md" -Destination "$dest\README.md" -Force
+if(Test-Path 'showcase\Afterglow.frame'){
   New-Item -ItemType Directory -Force "$dest\Example" | Out-Null
-  Copy-Item "work\debug\Example\*" -Destination "$dest\Example" -Force
+  Copy-Item "showcase\*" -Destination "$dest\Example" -Force
 }
 Get-Item "$dest\FRAME.exe" | Select-Object FullName,Length

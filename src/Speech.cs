@@ -132,6 +132,8 @@ public partial class MainWindow
                     {
                         var fragment=c with {Id=pos==c.Start?c.Id:Id(), Start=pos-removed,Length=length, In=c.In+(pos-c.Start)*c.Speed/30,
                             FadeIn=pos==c.Start?c.FadeIn:0,FadeOut=cut.StartFrame==c.End?c.FadeOut:0};
+                        fragment.ShiftKeys(c.Start-pos);
+                        if(pos!=c.Start)fragment.Transition="none";
                         next.Clips.Add(fragment);
                     }
                     removed+=cut.EndFrame-cut.StartFrame;

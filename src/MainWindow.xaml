@@ -18,6 +18,7 @@
           </Canvas>
         </Viewbox>
         <TextBlock Text="FRAME" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+        <TextBlock Text="0.2" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
         <Border Style="{StaticResource Separator}" Margin="19,0,12,0"/>
         <Button ToolTip="New project  ·  Ctrl+N" Click="NewClick"><f:Icon Kind="new"/></Button>
         <Button ToolTip="Open project  ·  Ctrl+O" Click="OpenClick"><f:Icon Kind="open"/></Button>
@@ -131,6 +132,7 @@
             <Border Style="{StaticResource Separator}"/>
             <Button Click="TextClick" ToolTip="Insert title  ·  T"><StackPanel Orientation="Horizontal"><f:Icon Kind="text" Margin="0,0,5,0"/><TextBlock Text="Title" FontSize="12" VerticalAlignment="Center"/></StackPanel></Button>
             <Button Click="SpeechClick" x:Name="SpeechButton" ToolTip="Generate captions or remove silence in the selected clip" FontSize="12" Content="Speech"/>
+            <Button Click="TrackClick" x:Name="TrackingButton" ToolTip="Track an object in the selected video" FontSize="12" Content="Track"/>
             <Button Click="SnapClick" x:Name="SnapButton" Margin="6,0,0,0" ToolTip="Snap to edges and playhead  ·  N" Foreground="{StaticResource Accent}" Background="#392A29"><f:Icon Kind="snap"/></Button>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -158,7 +160,7 @@
       <Button HorizontalAlignment="Right" VerticalAlignment="Top" Click="FullClick" Margin="20" Style="{StaticResource Quiet}"><f:Icon Kind="close"/></Button>
     </Grid>
     <Grid x:Name="Curtain" Grid.RowSpan="5" Background="#9906090D" Visibility="Collapsed">
-      <Border Style="{StaticResource Panel}" Width="434" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="23,18,23,22" BorderBrush="#474A53" CornerRadius="14">
+      <Border x:Name="DialogPanel" Style="{StaticResource Panel}" Width="434" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="23,18,23,22" BorderBrush="#474A53" CornerRadius="14">
         <StackPanel>
           <DockPanel Margin="0,0,0,16">
             <Button DockPanel.Dock="Right" Click="DismissClick" ToolTip="Close"><f:Icon Kind="close"/></Button>

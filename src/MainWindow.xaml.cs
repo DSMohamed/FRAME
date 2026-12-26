@@ -50,11 +50,11 @@ public partial class MainWindow : Window
         edit.Changed+=Refresh;
         Loaded+=LoadedEditor;
         Closing+=async (_,e)=>{
-            if(closing){e.Cancel=rendering||analyzing;return;}
+            if(closing){e.Cancel=rendering||analyzing||tracking;return;}
             if(exportTask!=null&&!exportTask.IsCompleted && MessageBox.Show(this,"Cancel the current export and exit?","FRAME",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}
             if(!CanReplace()){e.Cancel=true;return;}
             closing=true;
-            bool wait=rendering||analyzing;
+            bool wait=rendering||analyzing||tracking;
             if(wait){e.Cancel=true;IsEnabled=false;}
             exportStop?.Cancel();
             lifetime.Cancel();playback.Stop();
@@ -62,7 +62,7 @@ public partial class MainWindow : Window
             if(wait)
             {
                 await Task.Yield();
-                try{await Task.WhenAll(exportTask??Task.CompletedTask,speechTask??Task.CompletedTask);}catch{}
+                try{await Task.WhenAll(exportTask??Task.CompletedTask,speechTask??Task.CompletedTask,trackTask??Task.CompletedTask);}catch{}
                 Close();
             }
         };
@@ -86,6 +86,7 @@ public partial class MainWindow : Window
             }
             else if(requested!=null)OpenFile(Path.GetFullPath(requested));
             else if(File.Exists(Previous)&&File.Exists(File.ReadAllText(Previous)))OpenFile(File.ReadAllText(Previous));
+            else if(File.Exists(Storage.Showcase))OpenShowcase();
             else if(File.Exists(Storage.Demo))OpenDemo();
             else edit.Open(new Project());
         }
@@ -102,13 +103,22 @@ public partial class MainWindow : Window
     }
     void OpenDemo()
     {
+        inspectorTab=0;
         edit.Open(Project.Load(Storage.Demo));
         Select(Doc.Clips.FirstOrDefault()?.Id);
         TimelineView.Fit();
         Status("Afterglow  ·  Editable example     /     Ctrl+N to start a new project");
     }
+    void OpenShowcase()
+    {
+        inspectorTab=1;motionProperty="zoom";
+        edit.Open(Project.Load(Storage.Showcase));
+        Select(Doc.Clips.First(c=>c.Track=="V1"&&c.Start==0).Id);
+        TimelineView.Fit();Status("Adrift  ·  Motion example     /     Space to play     ·     K for curves     ·     Ctrl+N to start fresh");
+    }
     void OpenFile(string file)
     {
+        if(file.Equals(Storage.Showcase,StringComparison.OrdinalIgnoreCase)){OpenShowcase();return;}
         if(file.Equals(Storage.Demo,StringComparison.OrdinalIgnoreCase)){OpenDemo();return;}
         edit.Open(Project.Load(file),file);
         Atomic(Previous,file);
@@ -160,6 +170,7 @@ public partial class MainWindow : Window
     }
     void Clock(bool follow)
     {
+        updateCurve?.Invoke();
         TimeNow.Text=TC(edit.Head);
         if(follow)TimelineView.Follow();else TimelineView.InvalidateVisual();
     }
@@ -261,7 +272,7 @@ public partial class MainWindow : Window
                 if(dlg.ShowDialog(this)!=true)return false;
                 file=dlg.FileName;
             }
-            Require(!file.Equals(Storage.Demo,StringComparison.OrdinalIgnoreCase),"Save your own copy of the starter project.");
+            Require(!file.Equals(Storage.Demo,StringComparison.OrdinalIgnoreCase) && !file.Equals(Storage.Showcase,StringComparison.OrdinalIgnoreCase),"Save your own copy of the starter project.");
             edit.Save(file,true);
             Atomic(Previous,file);return true;
         }
@@ -457,6 +468,7 @@ public partial class MainWindow : Window
             case Key.M:MuteClick(null,null);break;
             case Key.N:SnapClick(null,null);break;
             case Key.T:TextClick(null,null);break;
+            case Key.K:if(edit.Active!=null){inspectorTab=1;BuildInspector();InspectorScroll.ScrollToTop();}break;
             case Key.Add:case Key.OemPlus:ZoomInClick(null,null);break;
             case Key.Subtract:case Key.OemMinus:ZoomOutClick(null,null);break;
             case Key.Oem5:FitClick(null,null);break;

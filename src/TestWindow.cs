@@ -25,6 +25,17 @@ public partial class MainWindow
             await Task.Delay(1800);
             Capture("window");
             Log("Initial: "+Notice.Text);
+            var id=edit.Selected!;
+            edit.Change("Animation QA",p=>{
+                var c=p.Find(id);
+                Motion.Put(c,new("zoom",0,1,"bezier",.3,-.2,.7,1.2));Motion.Put(c,new("zoom",77,2.55,"smooth"));Motion.Put(c,new("zoom",119,1.16));
+                Motion.Join(p.Clips.First(x=>x.Track=="V1"&&x.Start==120),"iris",25,"smooth");
+            });
+            inspectorTab=1;BuildInspector();await Task.Delay(650);Capture("motion");
+            inspectorTab=2;BuildInspector();await Task.Delay(300);Capture("effects");
+            inspectorTab=3;Select(Doc.Clips.First(x=>x.Track=="V1"&&x.Start==120).Id);Seek(132);await Task.Delay(700);Capture("mix");
+            Select(id);Seek(0);TrackClick(this,new RoutedEventArgs());await Task.Delay(800);Capture("tracking");DismissClick(null,null);
+            inspectorTab=0;OpenDemo();
             Play();await Task.Delay(2300);
             Log("Playback frame "+edit.Head+" "+Notice.Text);
             Pause(); Seek(35);await Task.Delay(450);

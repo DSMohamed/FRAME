@@ -201,6 +201,22 @@ public sealed class Timeline : FrameworkElement
         if(!audio && !waveform && !c.IsTitle && hh>=47)Label(d,TC(c.Length)[3..],tx,y+hh*.71,highlight,11,end-tx-4,Mono);
         if(c.FadeIn>0)Line(d,highlight,x,y+hh,x+Math.Min(c.Length,c.FadeIn)*Unit,y,1.2);
         if(c.FadeOut>0)Line(d,highlight,x+width,y+hh,x+width-Math.Min(c.Length,c.FadeOut)*Unit,y,1.2);
+        if(c.Transition!="none")
+        {
+            double edge=x+Math.Min(c.TransitionFrames,c.Length)*Unit;
+            d.DrawRectangle(B("3858DEC7"),null,new Rect(x,y,Math.Max(1,edge-x),hh));
+            Line(d,B("86F4EB"),x,y+hh,edge,y,1.5);
+            Line(d,B("86F4EB"),edge,y,edge,y+hh,1.5);
+        }
+        double prior=double.NegativeInfinity;
+        foreach(int f in c.Keys.Select(k=>k.Frame).Where(f=>f>=0&&f<c.Length).Distinct().Order())
+        {
+            double px=Math.Clamp(X(c.Start+f),x+4,Math.Max(x+4,x+width-4));
+            if(px<Left||px>ActualWidth||px-prior<4)continue;
+            prior=px;
+            d.PushTransform(new TranslateTransform(px,y+hh-6));
+            d.DrawGeometry(B("FFE1A2"),new Pen(B("9F22130E"),1),Geometry.Parse("M0,-4 L4,0 0,4 -4,0Z"));d.Pop();
+        }
         if(active && width>17)
         {
             foreach(double grip in new[]{x+4,x+width-4})Line(d,B("FFF7ED"),grip,y+hh*.32,grip,y+hh*.68,2);

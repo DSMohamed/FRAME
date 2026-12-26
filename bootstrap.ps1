@@ -23,6 +23,10 @@ if(!(Test-Path tools/whisper/Release/whisper-cli.exe)){tar.exe -xf work/whisper.
 Copy-Item work/ggml-base.bin tools/whisper/ggml-base.bin -Force
 ./build.ps1 -Restore
 ./build.ps1
-tools/dotnet/dotnet.exe work/debug/FRAME.dll --make-example
-if($LASTEXITCODE){throw "Could not generate example"}
+if(!(Test-Path showcase/Afterglow.frame)){
+    tools/dotnet/dotnet.exe work/debug02/FRAME.dll --make-example
+    if($LASTEXITCODE){throw "Could not generate example"}
+    New-Item -ItemType Directory -Force showcase | Out-Null
+    Copy-Item "work/debug02/Example/*" -Destination showcase -Force
+}
 ./build.ps1 -Publish
