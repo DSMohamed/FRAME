@@ -24,6 +24,15 @@ public partial class MainWindow
 
     void InitSource()
     {
+        ProgramScrub.ValueChanged+=(_,_)=>{
+            if(updatingProgram)return;
+            Seek((int)ProgramScrub.Value);TimelineView.Follow();
+        };
+        SourceFrame.SizeChanged+=(_,_)=>SourceClock();
+        SourceFrame.PreviewMouseDown+=(_,_)=>ActivateMonitor(true);
+        ProgramFrame.PreviewMouseDown+=(_,_)=>ActivateMonitor(false);
+        TimelineView.PreviewMouseDown+=(_,_)=>ActivateMonitor(false);
+        ShowSource.Click+=(_,_)=>ActivateMonitor(true);
         sourceRange.ColumnDefinitions.Add(new());
         sourceRange.ColumnDefinitions.Add(new());
         sourceRange.ColumnDefinitions.Add(new());
@@ -51,7 +60,12 @@ public partial class MainWindow
             sourceRange.Tag=reel;
         }
         scrub.Value=sourceHead;updatingSource=false;
-        sourceTime.Text=$"{TC(sourceHead)}   |   IN {TC(markIn)}   OUT {TC(markOut)}  ·  {markOut-markIn+1}f";
+        string marks=$"IN {reel.TC(markIn)}   OUT {reel.TC(markOut)}";
+        int length=markOut-markIn+1;
+        sourceTime.ToolTip=marks;
+        sourceTime.Text=SourceFrame.ActualWidth<392
+            ?$"{reel.TC(sourceHead)}    /    {length}f selected"
+            :$"{reel.TC(sourceHead)}   |   {marks}  ·  {length}f";
         if(sourcePlay!=null)sourcePlay.Content=sourcePlayer.Playing?"Pause":"Play";
     }
     void SourceSeek(int frame)
@@ -65,12 +79,13 @@ public partial class MainWindow
     void SourceClose()
     {
         sourcePlayer.Stop();reel=null;sourceImage.Source=null;sourceRange.Tag=null;
-        SourcePanel.Visibility=Visibility.Collapsed;
+        sourceActive=false;LayoutMonitors();
     }
     void SourceOpen(Asset a)
     {
-        Pause();sourcePlayer.Stop();
-        reel=FrameCache.Source(a);
+        if(playback.Playing)Pause();
+        sourcePlayer.Stop();
+        reel=FrameCache.Source(a,Doc.Fps);sourceActive=true;
         sourceImage.Source=null;
         markIn=0;markOut=reel.Duration-1;
         routing=a.Kind=="audio"?"audio":a.Audio?"both":"video";
@@ -81,6 +96,15 @@ public partial class MainWindow
     {
         if(LoadedAsset is not {} a)return;
         if(!Doc.Assets.Contains(a)){SourceClose();return;}
+        if(reel!.Fps!=Doc.Fps){
+            int old=reel.Fps;
+            bool throughEnd=markOut==reel.Duration-1;
+            reel=FrameCache.Source(a,Doc.Fps);
+            int Remap(int f)=>Math.Clamp(Doc.ConvertFrame(f,old),0,reel.Duration-1);
+            markIn=Remap(markIn);
+            markOut=throughEnd?reel.Duration-1:Math.Clamp(Doc.ConvertFrame(markOut+1,old)-1,markIn,reel.Duration-1);
+            SourceSeek(Remap(sourceHead));
+        }
         if(!Doc.Tracks.Contains(videoTarget))videoTarget=Doc.DefaultTrack('V');
         if(!Doc.Tracks.Contains(audioTarget))audioTarget=Doc.DefaultTrack('A');
         BuildSource();
@@ -88,8 +112,8 @@ public partial class MainWindow
     void BuildSource()
     {
         var a=LoadedAsset!;
-        SourcePanel.Children.Clear();SourcePanel.Visibility=Visibility.Visible;
-        var header=new DockPanel{Margin=new Thickness(4,0,0,0)};
+        SourcePanel.Children.Clear();LayoutMonitors();
+        var header=new DockPanel{Height=48,Margin=new Thickness(5,0,0,0)};
         void Add(UIElement element,Dock side=Dock.Bottom){
             DockPanel.SetDock(element,side);SourcePanel.Children.Add(element);
         }
@@ -98,15 +122,22 @@ public partial class MainWindow
             b.Padding=new Thickness(5,2,5,2);b.FontSize=12;b.MinHeight=26;b.Height=28;b.Margin=new Thickness(2,3,2,3);
             return b;
         }
-        var close=Small("Program  ×",SourceClose);
+        var close=Small("×",SourceClose);close.ToolTip="Close Source  ·  Esc";
         DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);
-        header.Children.Add(new TextBlock{Text="Source   /   "+a.Name,TextTrimming=TextTrimming.CharacterEllipsis,
-            VerticalAlignment=VerticalAlignment.Center,FontWeight=FontWeights.SemiBold});
+        var layout=Small(dual?"Solo":"Dual",()=>{dual=!dual;BuildSource();});
+        layout.ToolTip="Toggle side-by-side monitors";
+        DockPanel.SetDock(layout,Dock.Right);header.Children.Add(layout);
+        if(!dual){
+            var program=Small("Program",()=>ActivateMonitor(false));
+            DockPanel.SetDock(program,Dock.Right);header.Children.Add(program);
+        }
+        header.Children.Add(new TextBlock{Text="Source   /   "+a.Name,ToolTip=a.Name,TextTrimming=TextTrimming.CharacterEllipsis,
+            VerticalAlignment=VerticalAlignment.Center,FontSize=13,FontWeight=FontWeights.SemiBold});
         Add(header,Dock.Top);
-        var patch=new UniformGridPanel(5);
+        var patch=new StackPanel{Orientation=Orientation.Horizontal};
         Button Pick(string selected,IEnumerable<string> ids,Action<string> cb){
             var b=Options(selected,ids.Select(x=>(x,Pretty(x))),cb);
-            b.FontSize=12;b.Padding=new Thickness(2);b.Margin=new Thickness(1,3,1,3);return b;
+            b.FontSize=12;b.Padding=new Thickness(4,2,4,2);b.Margin=new Thickness(1,3,1,3);return b;
         }
         var mode=Pick(routing,a.Kind=="audio"?["audio"]:a.Audio?["both","video","audio"]:["video"],x=>{routing=x;BuildSource();});
         var v=Pick(videoTarget,Doc.Tracks.Where(x=>x[0]=='V'),x=>videoTarget=x);
@@ -116,7 +147,11 @@ public partial class MainWindow
         patch.Children.Add(mode);patch.Children.Add(v);patch.Children.Add(sound);
         patch.Children.Add(Small("Insert",()=>SourceEdit("insert",edit.Head),true));
         patch.Children.Add(Small("Overwrite",()=>SourceEdit("overwrite",edit.Head)));
-        Add(patch);
+        void FitBar(FrameworkElement element){
+            if(element.Parent is Viewbox old)old.Child=null;
+            Add(new Viewbox{Child=element,StretchDirection=StretchDirection.DownOnly});
+        }
+        FitBar(patch);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
         foreach(var item in new[]{("‹","prev"),("Play","toggle"),("›","next"),("In  I","markIn"),("Out  O","markOut"),("Clear","clear")})
         {
@@ -124,7 +159,7 @@ public partial class MainWindow
             if(item.Item2=="toggle")sourcePlay=b;
             buttons.Children.Add(b);
         }
-        Add(buttons);Add(sourceTime);Add(scrub);Add(sourceRange);
+        FitBar(buttons);FitBar(sourceTime);Add(scrub);Add(sourceRange);
         if(sourceImage.Parent is Border parent)parent.Child=null;
         if(a.Kind=="audio"&&TimelineView.Thumbs.TryGetValue(a.Id,out var wave))sourceImage.Source=wave;
         Add(new Border{Background=Brushes.Black,Child=sourceImage});
@@ -141,7 +176,7 @@ public partial class MainWindow
             case "next":SourceSeek(Math.Min(reel!.Duration-1,f+1));break;
             case "seek":SourceSeek(frame??throw new ArgumentException("Specify frame."));break;
             case "play":
-                Pause();sourceHead=f==reel!.Duration-1?0:f;
+                ActivateMonitor(true);sourceHead=f==reel!.Duration-1?0:f;
                 sourcePlayer.Play(reel,sourceHead,muted);break;
             case "pause":sourcePlayer.Stop();break;
             case "markIn":Require(f<=markOut,"In must be at or before Out.");markIn=f;break;
@@ -158,7 +193,7 @@ public partial class MainWindow
         int length=markOut-markIn+1;
         string[] rows=routing=="both"?[videoTarget,audioTarget]:routing=="video"?[videoTarget]:[audioTarget];
         p.RangeEdit(rows,op,at,length);
-        var clips=rows.Select(t=>p.Insert(a.Id,t,at,markIn/30d,length)).ToArray();
+        var clips=rows.Select(t=>p.Insert(a.Id,t,at,markIn/(double)p.Fps,length)).ToArray();
         if(routing=="both")p.LinkClips("link",clips[0].Id,clips[1].Id,null);
         if(routing=="video")clips[0].VideoOnly=true;
         edit.Commit("Source · "+op,p,clips[0].Id);

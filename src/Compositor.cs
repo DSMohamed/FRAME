@@ -37,10 +37,10 @@ sealed class LayerReader : IDisposable
             return;
         }
         cursor=index-1;
-        double seek=c.In+index*c.Speed/30;
-        int pre=Math.Min((int)Math.Floor(seek*30/c.Speed+.00001),(int)Math.Ceiling(8/c.Speed));
-        seek=Math.Max(0,seek-pre*c.Speed/30);
-        string filter=$"settb=AVTB,setpts=(PTS-STARTPTS)/{Num(c.Speed)},fps=fps=30:start_time=0:round=near:eof_action=pass,"+
+        double seek=c.In+index*c.Speed/p.Fps;
+        int pre=Math.Min((int)Math.Floor(seek*p.Fps/c.Speed+.00001),(int)Math.Ceiling(8/c.Speed));
+        seek=Math.Max(0,seek-pre*c.Speed/p.Fps);
+        string filter=$"settb=AVTB,setpts=(PTS-STARTPTS)/{Num(c.Speed)},fps=fps={p.Fps}:start_time=0:round=near:eof_action=pass,"+
             $"scale={sw}:{sh}:flags=bicubic,tpad=stop_mode=clone:stop_duration=2,trim=start_frame={pre}";
         process=Media.Start(["-v","error","-nostdin","-protocol_whitelist","file","-threads","2","-ss",Num(seek),"-i",a.Path,
             "-map","0:V:0","-filter_threads","2","-vf",filter,"-pix_fmt","bgra","-threads","1","-f","rawvideo","pipe:1"]);
@@ -171,7 +171,7 @@ sealed class Compositor : IDisposable
         if(outgoing&&!c.IsTitle)
         {
             var a=doc.Source(c.Media);
-            if(!a.Still)sourceIndex=Math.Min(index,Math.Max(c.Length-1,Frames((a.Duration-c.In)/c.Speed)-1));
+            if(!a.Still)sourceIndex=Math.Min(index,Math.Max(c.Length-1,doc.Frames((a.Duration-c.In)/c.Speed)-1));
         }
         used.Add(c.Id);
         if(!streams.TryGetValue(c.Id,out var reader))streams[c.Id]=reader=new LayerReader(doc,c,sourceIndex,w,h,ct);
@@ -335,7 +335,7 @@ sealed class Compositor : IDisposable
     {
         int at=args.IndexOf("-filter_complex"),index=args.Take(at).Count(s=>s=="-i");
         var (width,hh)=p.Dimensions(height);
-        args.InsertRange(at,["-f","rawvideo","-pix_fmt","bgra","-s",$"{width}x{hh}","-r","30","-i","pipe:0","-map",$"{index}:v:0"]);
+        args.InsertRange(at,["-f","rawvideo","-pix_fmt","bgra","-s",$"{width}x{hh}","-r",p.Fps.ToString(),"-i","pipe:0","-map",$"{index}:v:0"]);
         using var proc=Media.Start(args,stdin:true);
         using var stop=ct.Register(()=>Media.Stop(proc));
         var errors=proc.StandardError.ReadToEndAsync();

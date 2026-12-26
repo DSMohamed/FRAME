@@ -2,6 +2,26 @@
 
 The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-edit history did not exist before Git initialization. Historical Windows builds were tested locally. The public tags contain source, not packaged installers.
 
+## v0.7.0 • Sequence settings and dual monitors
+
+- Open **Sequence settings** from the Program ratio button. Choose 24, 25, 30, 48, 50 or 60 fps, four aspect ratios and a 720, 1080 or 2160 pixel short edge. Open a video in Source and use **Match Source** to select the closest presets.
+- Change an existing sequence in one undo step. FRAME retimes cut boundaries, linked A/V, markers, fades, active transitions and keyframes. Source in-points stay in seconds. Exports inherit sequence size and rate, with an optional size override.
+- Double-click media for side-by-side Source and Program monitors. Each has its own playhead and scrubber. Click or press Tab to change focus. Solo and Dual switch layouts. Playing the timeline keeps source marks and patch targets available.
+- The [MCP guide](https://github.com/DSMohamed/FRAME/blob/v0.7.0/README.md#sequence-and-monitor-commands) covers two new tools. `frame_sequence` reads, sets and matches settings. `frame_monitors` changes focus and layout and returns labeled Source and Program PNGs together. The server now exposes 22 tools.
+
+### Fixes and checks
+
+- Replaced fixed 30 fps assumptions in the timeline, source preview cache, trims, audio sample counts, playback, speech, tracking and both render paths. The two-second cache command now follows the sequence rate.
+- Narrow windows show a shorter Source clock with In and Out details on hover. The Program clock stays visible in the dual view. Opening Source no longer cancels a pending Program still.
+- Checked both window sizes and tested matching, linked trims, playhead conversion, keyframe collision rollback, save and reopen, stale revisions, paired PNGs and real exports through MCP. The initial retime test assumed marker placement left the playhead unchanged. It now seeks to the test position explicitly. One-second MP4 checks at all six rates returned the requested frame counts and one second of audio.
+
+### Compatibility and limits
+
+- Save older projects as copies. Schemas 1–4 open at 30 fps. New files use schema 5 and require FRAME 0.7 or later.
+- Rates are constant whole numbers. Fractional and variable rates use the selected output cadence. Changing rates rounds to whole frames and may move a cut slightly. FRAME rejects invalid trims, collapsed clips, merging markers or keys, and transitions beyond 300 frames.
+- One monitor plays at a time. Layout and source marks are session state. Comparison needs a visual source and a nonempty timeline.
+- The GitHub release is source-only under MPL-2.0. FFmpeg tools remain external. See [licensing and setup](https://github.com/DSMohamed/FRAME/blob/v0.7.0/LICENSING.md).
+
 ## v0.6.0 • Licensing and external media tools
 
 - FRAME source now uses [Mozilla Public License 2.0](https://github.com/DSMohamed/FRAME/blob/v0.6.0/LICENSE). Source headers and package metadata identify MPL-2.0. Versions v0.1.0 through v0.5.0 keep their MIT terms. Existing sample media, example projects and icon retain the original MIT notice.

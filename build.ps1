@@ -26,13 +26,13 @@ if (!$vs) {
   } | Select-Object -First 1
 }
 if (!$vs) {throw 'Visual Studio x64 C++ build tools are required.'}
-$native=Join-Path $ProjectRoot 'work\native06'
+$native=Join-Path $ProjectRoot 'work\native07'
 New-Item -ItemType Directory -Force $native | Out-Null
 & "$PSScriptRoot\native\build.cmd" "$vs\VC\Auxiliary\Build\vcvars64.bat" $native
 if ($LASTEXITCODE) {throw 'Native renderer build failed. Check MSVC and Windows SDK (fxc.exe).'}
-$dest='work\debug06'
+$dest='work\debug07'
 if($Publish) {
-  $dest='outputs\v0.6'
+  $dest='outputs\v0.7'
   & $dotnet publish $ProjectFile -c Release --no-restore -o $dest
 } else {
   & $dotnet build $ProjectFile --no-restore -o $dest --self-contained false -p:PublishSingleFile=false
@@ -55,6 +55,8 @@ Copy-Item OpenCV-LICENSE.txt "$dest\MediaTools\OpenCV-LICENSE.txt" -Force
 foreach ($doc in 'README.md','ENGINE.md','CHANGELOG.md','COMPARISON.md','LICENSE','LICENSING.md','Install-FFmpeg.ps1') {
   Copy-Item "$PSScriptRootForSources\$doc" -Destination "$dest\$doc" -Force
 }
+New-Item -ItemType Directory -Force "$dest\docs" | Out-Null
+Copy-Item "$PSScriptRootForSources\docs\dual-monitors.png" "$dest\docs" -Force
 New-Item -ItemType Directory -Force "$dest\LICENSES" | Out-Null
 Copy-Item "$PSScriptRootForSources\LICENSES\*.txt" -Destination "$dest\LICENSES" -Force
 if(Test-Path 'showcase\Afterglow.frame'){

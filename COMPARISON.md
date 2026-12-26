@@ -1,4 +1,4 @@
-# FRAME 0.6 and the Premiere 27.0.1 manual
+# FRAME 0.7 and the Premiere 27.0.1 manual
 
 Scope is the supplied desktop manual and the editor source. This is a capability comparison, not an independent test of Premiere or a claim of equivalent rendering. The reference directory links were not audited individually.
 
@@ -10,12 +10,12 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 
 | Manual area | Available or related | Remaining work |
 |---|---|---|
-| First edit | Cutaway, source patching, title and music workflow | Matched sequences and automatic ducking |
-| Panels | Bin, switchable source/program viewer, timeline, inspector and effect controls | Docking, simultaneous source and program panels, scopes, history panel and workspaces |
+| First edit | Cutaway, source patching, nearest-preset source matching, title and music workflow | Fractional rate matching and automatic ducking |
+| Panels | Bin, dual or single Source and Program monitors, timeline, inspector and effect controls | Docking, scopes, history panel and workspaces |
 | Tools | Selection, split, roll, ripple, slip, slide, stretch and title tools | Track selection, freehand graphics, Remix, generative extension and object segmentation |
 | Timeline | Snap, markers, trims, mute, sync locks, linked A/V pairs and dynamic tracks | Solo, record, multi-clip groups and independent edit locks |
 | Rendering and playback | Native Direct3D 11 motion compositing, CPU fallback, memory cache, read-ahead and MCP playback counters | GPU decoding, proxy workflows, disk preview files and wider GPU effect coverage |
-| Monitors | Source monitor with I/O marks, frame stepping, cut navigation, playback, preview PNG over MCP and range edits | Loop ranges, comparison and safe margins |
+| Monitors | Dual monitors, paired PNG comparisons over MCP, I/O marks, frame stepping, cut navigation, playback, preview PNG over MCP and range edits | Loop ranges, wipe comparison and safe margins |
 | Media | Import, thumbnails, waveform and file metadata | Bins, relinking, ingest verification, proxies and metadata editing |
 | Advanced editing | Speed, opacity, keyframes, overwrite and insert | Multicam, nesting, time remapping, synchronization and text-based cuts |
 | Effects and masks | Motion curves, layer effects, tracked rectangle blur | Arbitrary mask shapes, effect order, blending modes, matte routing and stabilization |
@@ -33,7 +33,7 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 
 ## Suggested implementation order
 
-1. Variable sequence settings and simultaneous monitor views. Version 0.4 added source marks, linked A/V pairs, sync locks and dynamic tracks.
+1. Version 0.7 added simultaneous Source and Program views and variable sequence presets, following v0.4 source marks, linked A/V pairs, sync locks and dynamic tracks. Exact fractional rates and custom raster sizes remain open.
 2. Bins, relink, proxies, nesting and multicam.
 3. Color scopes, LUTs, audio processors, caption exchange and expanded export.
 4. Shape masks, stabilization, effect stacks and further transitions.

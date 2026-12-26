@@ -12,7 +12,7 @@ static class ObjectTracker
     public static Project Isolate(Project project,Clip clip)
     {
         Require(clip.Track.StartsWith('V')&&project.Source(clip.Media).Kind=="video","Select a video on a video track.");
-        return new Project{Tracks=project.Tracks,Ratio=project.Ratio,Assets=[project.Source(clip.Media)],Clips=[clip with {Transition="none"}]};
+        return new Project{Fps=project.Fps,Tracks=project.Tracks,Ratio=project.Ratio,Assets=[project.Source(clip.Media)],Clips=[clip with {Transition="none"}]};
     }
     public static List<TrackPoint> Analyze(TrackingRun run,Action<int> report,CancellationToken ct)
     {

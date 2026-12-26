@@ -45,10 +45,10 @@ public partial class MainWindow
             Inspector.Children.Add(Label(Doc.Name,true));
             Inspector.Children.Add(Label("Select a clip to adjust its settings."));
             Section("Canvas");
-            Inspector.Children.Add(ActionButton("Aspect ratio     "+Doc.Ratio,()=>RatioClick(null,null)));
+            Inspector.Children.Add(ActionButton("Sequence settings     "+Doc.Ratio,()=>RatioClick(null,null)));
             Inspector.Children.Add(ActionButton("Add a title",()=>TextClick(null,null)));
             Section("Project");
-            Inspector.Children.Add(Label($"Duration     {TC(Doc.Duration)}\nMedia          {Doc.Assets.Count} files\nPlayback     30 fps"));
+            Inspector.Children.Add(Label($"Duration     {Doc.TC(Doc.Duration)}\nMedia          {Doc.Assets.Count} files\nPlayback     {Doc.Fps} fps"));
             return;
         }
         if(c.Track.StartsWith('A')&&inspectorTab>1)inspectorTab=0;
@@ -68,7 +68,7 @@ public partial class MainWindow
         var name=Label(Doc.Label(c),true);
         name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;name.ToolTip=Doc.Label(c);
         Inspector.Children.Add(name);
-        var meta=Label($"{c.Track}    ·    {TC(c.Start)}   –   {TC(c.End)}");meta.Margin=new Thickness(0,4,0,0);Inspector.Children.Add(meta);
+        var meta=Label($"{c.Track}    ·    {Doc.TC(c.Start)}   –   {Doc.TC(c.End)}");meta.Margin=new Thickness(0,4,0,0);Inspector.Children.Add(meta);
         if(inspectorTab==0)LinkControls(c);
         void Number(string key,double val,double low,double high,double tick,Action<Clip,double> update,string suffix="")
         {
@@ -154,8 +154,8 @@ public partial class MainWindow
         {
             Number("Speed",c.Speed,.25,4,.05,(t,n)=>{t.Length=Math.Max(1,(int)Math.Round(t.Length*t.Speed/n));t.Speed=n;},"×");
         }
-        Number("Fade in",c.FadeIn/30d,0,Math.Min(60,c.Length/30d),.1,(t,n)=>t.FadeIn=Frames(n),"s");
-        Number("Fade out",c.FadeOut/30d,0,Math.Min(60,c.Length/30d),.1,(t,n)=>t.FadeOut=Frames(n),"s");
+        Number("Fade in",c.FadeIn/(double)Doc.Fps,0,Math.Min(60,c.Length/(double)Doc.Fps),.1,(t,n)=>t.FadeIn=Doc.Frames(n),"s");
+        Number("Fade out",c.FadeOut/(double)Doc.Fps,0,Math.Min(60,c.Length/(double)Doc.Fps),.1,(t,n)=>t.FadeOut=Doc.Frames(n),"s");
         Inspector.Children.Add(ActionButton("Edit in-point and duration",()=>Timing(c)));
     }
     sealed class UniformGridPanel : System.Windows.Controls.Primitives.UniformGrid
@@ -165,12 +165,12 @@ public partial class MainWindow
     void Timing(Clip c)
     {
         Dialog("Clip timing");
-        var start=Field("Timeline start  ·  seconds",Sec(c.Start));
-        var duration=Field("Duration  ·  seconds",Sec(c.Length));
+        var start=Field("Timeline start  ·  seconds",Doc.Sec(c.Start));
+        var duration=Field("Duration  ·  seconds",Doc.Sec(c.Length));
         TextBox? source=c.IsTitle||Doc.Source(c.Media).Still?null:Field("Source in-point  ·  seconds",Num(c.In));
         Submit("Apply timing",()=>{
             var p=Doc.Clone();var t=p.Find(c.Id);
-            t.Start=Frames(double.Parse(start.Text));t.Length=Frames(double.Parse(duration.Text));
+            t.Start=Doc.Frames(double.Parse(start.Text));t.Length=Doc.Frames(double.Parse(duration.Text));
             if(source!=null)t.In=double.Parse(source.Text);
             p.Match(t,c);edit.Commit("Changed clip timing",p);Seek(t.Start);
         });
@@ -220,7 +220,7 @@ public partial class MainWindow
         var duration=Field("Duration  ·  seconds","3");
         DialogContent.Children.Add(Label("Starts at the playhead on the title track. You can drag or trim it afterwards."));
         Submit("Add to timeline",()=>{
-            var p=Doc.Clone();var c=p.Title(box.Text,edit.Head,Frames(double.Parse(duration.Text)));
+            var p=Doc.Clone();var c=p.Title(box.Text,edit.Head,Doc.Frames(double.Parse(duration.Text)));
             edit.Commit("Added title",p,c.Id);
         });
         box.Focus();box.SelectAll();
@@ -231,23 +231,12 @@ public partial class MainWindow
         Submit("Rename",()=>edit.Change("Project renamed",p=>p.Name=box.Text.Trim()));
         box.Focus();box.SelectAll();
     }
-    void RatioClick(object? s,RoutedEventArgs? e)
-    {
-        Dialog("Canvas aspect ratio");
-        foreach(var ratio in Project.Ratios)
-        {
-            var (w,h)=new Project{Ratio=ratio}.Dimensions(1080);
-            DialogContent.Children.Add(ActionButton($"{ratio}     ·     {w} × {h}",()=>{
-                edit.Change("Canvas set to "+ratio,p=>p.Ratio=ratio);DismissClick(null,null);
-            },Doc.Ratio==ratio));
-        }
-    }
     void HelpClick(object? s,RoutedEventArgs? e)
     {
         Dialog("FRAME   /   Shortcuts");
         DialogContent.Children.Add(new TextBlock{Text="Ctrl+N / O / S     New / Open / Save\nCtrl+Shift+S       Save a copy\nCtrl+I / E         Import / Export\nCtrl+Z / Y         Undo / Redo\nSpace              Play or pause\n← / →              Step one frame\nShift+← / →        Step one second\nHome / End         Jump to start / end\nS / T              Split / Add title\nDel / Shift+Del    Delete / Ripple on track\nCtrl+D             Duplicate\nF / M              Fullscreen / Mute preview\nN / Alt+drag       Snap / Ignore snapping\nCtrl+wheel / \\     Zoom / Fit timeline",
             FontFamily=new FontFamily("Consolas"),FontSize=14,LineHeight=21,Margin=new Thickness(0,0,0,14)});
-        DialogContent.Children.Add(Label("Double-click media for Source. Mark I/O, then comma to insert or period to overwrite. Esc returns to Program. Click + to append or drag onto a track. Tracks manages rows. Click Sync to include a row in ripple edits. Drag clip edges to trim. Click a track icon to hide and silence it. Project files reference your original media."));
+        DialogContent.Children.Add(Label("Double-click media for Source. Mark I/O, then comma to insert or period to overwrite. Tab switches monitors. Esc closes Source. Click + to append or drag onto a track. Tracks manages rows. Click Sync to include a row in ripple edits. Drag clip edges to trim. Click a track icon to hide and silence it. Project files reference your original media."));
         DialogContent.Children.Add(ActionButton("Licenses and source",LicenseDialog));
         if(File.Exists(Storage.Showcase))DialogContent.Children.Add(ActionButton("Adrift   ·   motion and tracking",()=>{DismissClick(null,null);if(CanReplace())OpenShowcase();}));
         DialogContent.Children.Add(ActionButton("Afterglow   ·   basic timeline",()=>{DismissClick(null,null);if(CanReplace())OpenDemo();}));
@@ -271,9 +260,9 @@ public partial class MainWindow
         }
         if(Doc.Duration==0){Status("Add at least one clip before exporting.");return;}
         Dialog("Export video");
-        DialogContent.Children.Add(Label(Doc.Name+"    ·    "+TC(Doc.Duration)+"    ·    "+Doc.Ratio+"    ·    30 fps",true));
+        DialogContent.Children.Add(Label(Doc.Name+"    ·    "+Doc.TC(Doc.Duration)+"    ·    "+Doc.Ratio+$"    ·    {Doc.Fps} fps",true));
         DialogContent.Children.Add(Label("MP4   /   H.264 video   /   Stereo AAC at 48 kHz"));
-        int height=1080;bool gpu=true;
+        int height=Doc.ShortEdge;bool gpu=true;
         void Group(string text,string[] options,int chosen,Action<int> set)
         {
             var header=Label(text);header.Margin=new Thickness(0,17,0,3);DialogContent.Children.Add(header);
@@ -291,8 +280,8 @@ public partial class MainWindow
             }
             Paint(chosen);
         }
-        int[] sizes=[720,1080,2160];
-        Group("Resolution",sizes.Select(v=>{var (w,h)=Doc.Dimensions(v);return $"{w} × {h}";}).ToArray(),1,i=>height=sizes[i]);
+        var sizes=Project.Sizes;
+        Group("Resolution",sizes.Select(v=>{var (w,h)=Doc.Dimensions(v);return $"{w} × {h}";}).ToArray(),Array.IndexOf(sizes,height),i=>height=sizes[i]);
         Group("Encoder",["NVIDIA NVENC","CPU · x264"],0,i=>gpu=i==0);
         var output=ActionButton("Choose location and export",()=>{
             var picker=new SaveFileDialog{Filter="H.264 video|*.mp4",FileName=SafeName(Doc.Name),InitialDirectory=Storage.Exports,DefaultExt=".mp4"};

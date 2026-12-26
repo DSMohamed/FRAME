@@ -3,7 +3,7 @@
 import base64, json, os, pathlib, subprocess as sp, sys, time, uuid, math
 from array import array
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa06")).resolve()
+APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa07")).resolve()
 assert APP.parent == ROOT / "work"
 from media_tools import ff, probe
 testname = "Test-" + uuid.uuid4().hex[:7]
@@ -81,7 +81,7 @@ try:
     print(call("launch"),flush=True)
     if state()["dirty"]:call("project",action="save",name=testname+"-recovered")
 
-    assert init["serverInfo"]["version"]=="0.6.0"
+    assert init["serverInfo"]["version"]=="0.7.0"
     assert any(t["name"]=="frame_engine" for t in tools)
     call("project",action="showcase")
     def engine(action="status",**kw):return call("engine",action=action,**kw)

@@ -1,14 +1,16 @@
-# FRAME • Video Studio 0.6
+# FRAME • Video Studio 0.7
 
 [Release history](CHANGELOG.md) · [Feature comparison](COMPARISON.md) · [MPL 2.0](LICENSE) · [Licensing and dependencies](LICENSING.md)
 
-## v0.6 installation and licensing
+![Afterglow in FRAME with Source and Program open side by side](docs/dual-monitors.png)
+
+## v0.7 installation and licensing
 
 Original FRAME code is licensed under Mozilla Public License 2.0 starting with v0.6.0. Releases through v0.5.0 retain their MIT terms. See [LICENSING.md](LICENSING.md) for the source link, legacy notices, examples, third-party terms and distribution process.
 
-GitHub releases contain source. Build on Windows x64 with Visual Studio C++ tools, the Windows SDK and PowerShell. Run `./bootstrap.ps1` in a fresh checkout to prepare dependencies, install FFmpeg in your Windows profile and build the editor. The executable is under `outputs/v0.6`. Your projects can still use schema 4. Keep backups before editing older projects.
+GitHub releases contain source. Build on Windows x64 with Visual Studio C++ tools, the Windows SDK and PowerShell. Run `./bootstrap.ps1` in a fresh checkout to prepare dependencies, install FFmpeg in your Windows profile and build the editor. The executable is under `outputs/v0.7`. New saves use schema 5. Keep backups before editing older projects.
 
-FFmpeg and ffprobe run as external tools. For an existing v0.6 build copied to a new Windows account, run `./Install-FFmpeg.ps1` from its folder once. Use `./Install-FFmpeg.ps1 -VerifyOnly` to check files and vendor notices offline. Neither FRAME nor its MCP server downloads media tools on launch. Older application folders and their bundled tools remain independent.
+FFmpeg and ffprobe run as external tools. For an existing v0.7 build copied to a new Windows account, run `./Install-FFmpeg.ps1` from its folder once. Use `./Install-FFmpeg.ps1 -VerifyOnly` to check files and vendor notices offline. Neither FRAME nor its MCP server downloads media tools on launch. Older application folders and their bundled tools remain independent.
 
 In the desktop app, press **F1** and select **Licenses and source**. MCP clients can call `frame_licenses` even before the desktop app opens.
 
@@ -17,14 +19,24 @@ In the desktop app, press **F1** and select **Licenses and source**. MCP clients
 Open **Engine** in the bottom bar. Automatic uses the native C++ Direct3D 11 compositor for motion projects when supported. The dialog shows the adapter, frame cache usage and playback statistics. Choose **CPU** for the OpenCV reference renderer. **GPU** requires a working hardware device. Basic timelines without visual keys, effects or transitions keep the FFmpeg path. NVENC and CPU x264 are separate export encoder choices.
 
 - Play normally to fill the cache, or choose **Cache next 2 s** at the playhead before reviewing a difficult passage. The cache starts at 256 MiB. Use 0 to disable it. Clear releases cached frames. Applying settings also clears the cache.
-- Read-ahead defaults to eight frames. Increase it for short rendering stalls. Lower it to reduce the memory held outside the cache. A longer queue cannot compensate for sustained rendering below 30 fps.
+- Read-ahead defaults to eight frames. Increase it for short rendering stalls. Lower it to reduce the memory held outside the cache. A longer queue cannot compensate for sustained rendering below the sequence rate.
 - Settings and cached frames last for this session. A new project or an open clears cached frames. Edits select a new snapshot, so Undo can reuse frames. Exports render from the project at full output resolution. FRAME may clear cached frames before export when system memory is tight.
 - Keep **FrameRender.dll** beside **FRAME.exe**. If initialization or a GPU call fails, FRAME reports the problem in Engine and falls back to CPU rendering. See [engine architecture and tests](ENGINE.md) for the exact split of GPU and CPU work.
+
+## Sequence settings and dual monitors
+
+Click the ratio button in **Program** or open **Sequence settings** in the inspector with no clip selected. Pick 24, 25, 30, 48, 50 or 60 fps. Select 16:9, 9:16, 1:1 or 4:5 and a short edge of 720, 1080 or 2160 pixels. The dialog shows the resulting dimensions. These settings travel with the project. Export starts at the sequence size and always uses its frame rate. A different size in Export affects that render alone. Playback continues to use smaller previews.
+
+With video open in **Source**, choose **Match Source** to preview the closest supported rate, aspect ratio and size. Check the result before applying. Matching uses average frame rate and rotation-adjusted dimensions. A 29.97 fps file selects 30 fps. FRAME uses constant whole-number rates and non-drop timecode. It does not preserve fractional or variable source cadence exactly.
+
+Changing rate on an edited sequence keeps source in-points in seconds. FRAME rounds cut boundaries, markers, fades, active transitions, animation keys and playheads to the new grid. The change is one undo step. FRAME rejects settings that would erase clips, merge markers or keys on the same property, exceed the transition limit or invalidate a trim. Undo restores the previous project snapshot. Monitor positions and source marks are session state and may round on each conversion.
+
+Double-click a video in Media to view the original on the left and your edit on the right. The orange border indicates keyboard focus. Click a monitor or press **Tab** to switch. Each has a scrubber and its own playhead. Only one plays at a time. **Solo** expands Source. Switch to Program without losing marks, then use **Source** and **Dual** to restore the split. **Esc** closes Source. In narrow windows, hover over the Source clock for full In and Out timecodes.
 
 ## Source and sequence editing
 
 1. Double-click a bin asset to open **Source** in the viewer. The timeline keeps its own playhead. Scrub the source, step with the arrows or use Space. Press **I** and **O** to mark the first and last frames to keep. Both endpoints count. Clear resets to the whole clip.
-2. Choose **Both**, **Video** or **Audio** and the destination tracks. Both creates a linked picture and sound pair. Choose the destination time on the timeline. Press **comma** to insert or **period** to overwrite. The sequence playhead advances to the first frame after the edit. Press **Esc** or **Program** to return to timeline preview. Source marks and routing last until you close or replace the source.
+2. Choose **Both**, **Video** or **Audio** and the destination tracks. Both creates a linked picture and sound pair. Choose the destination time on the timeline. Press **comma** to insert or **period** to overwrite. The sequence playhead advances to the first frame after the edit. Click **Program** to focus timeline playback. Source marks and routing last until you close or replace the source.
 3. Select either linked clip to highlight both. Move, trim, slip, stretch, split, duplicate or delete the pair together. Video effects and audio volume remain independent. The Clip inspector offers **Separate audio** for a video with embedded sound. **Unlink** leaves audio on its own track. To link two existing clips, align their starts and lengths and choose **Link aligned A/V**. The audio clip becomes the sole soundtrack for the pair.
 4. Choose **Tracks** to add, name, reorder, disable or remove empty tracks. The top video track covers the tracks below it. IDs stay with the track when reordered. Hover over the track ID for its name. Shift+wheel scrolls vertically. The title track stays on top. Keep at least one video and one audio track.
 5. Click **Sync** beside any track to include it in time changes. Sync locks start off. Insert splits crossing clips and moves later material right. Extract, ripple delete and silence trimming remove the corresponding time, including material inside the interval on sync-locked tracks. Ripple trims also affect locked tracks. Overwrite and lift leave unrelated tracks alone. Linked partners follow even when their Sync toggle is off. Use Undo to reverse the whole edit.
@@ -33,7 +45,7 @@ Open **Engine** in the bottom bar. Automatic uses the native C++ Direct3D 11 com
 
 Open **Edit** on the timeline toolbar or press **Ctrl+J**. Pick a tool from the top menu. Offsets are signed frame counts. Roll changes the shared cut, slide moves the middle clip and adjusts both neighbors, slip changes only the source in-point, and ripple changes the selected clip’s end and shifts later clips on its track. Stretch preserves source duration by changing speed. Insert makes room, overwrite replaces the destination range, lift leaves a gap and extract closes it. The target, its linked clips and any applicable sync locks determine which tracks change. Existing media bounds and overlap checks apply.
 
-**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. Version 0.6 reads schemas 1–4 and saves schema 4. Versions before 0.4 cannot open a schema 4 save.
+**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. FRAME 0.7 reads schemas 1–5 and saves schema 5. Legacy projects open at 30 fps with a 1080-pixel short edge. Earlier versions cannot open schema 5 saves.
 
 MCP exposes these edits through **frame_precision**. Use frame_status to read project.markers, frame_transport to seek and frame_history to undo. All v0.2 tools remain available.
 
@@ -102,10 +114,10 @@ Click the eye or audio symbol beside a track to disable that track for both play
 
 The stdio server is built into the executable. It connects to the desktop app via a Windows named pipe for the current account. It does not start a web server. The server can read local media that a client requests, return frames and transcripts, modify the open timeline and create files. Use it with trusted clients. Speech processing and rendering are local. When using an AI client, any preview images, paths or transcript text requested by that client can be sent to the client's model.
 
-For this installation the executable is `E:\FRAME\outputs\v0.6\FRAME.exe`. If registering it on another machine, change the path as needed.
+For this installation the executable is `E:\FRAME\outputs\v0.7\FRAME.exe`. If registering it on another machine, change the path as needed.
 
 ```powershell
-codex mcp add frame -- "E:\FRAME\outputs\v0.6\FRAME.exe" --mcp
+codex mcp add frame -- "E:\FRAME\outputs\v0.7\FRAME.exe" --mcp
 codex mcp get frame
 ```
 
@@ -121,6 +133,8 @@ Try asking Codex to “Use FRAME to inspect my current timeline. Show me frames 
 | frame_project | Create, open, save a new copy or open the example |
 | frame_import | Probe local media and optionally append it |
 | frame_engine | Inspect GPU, cache and playback counters, configure rendering, warm a playback range, cancel warming or clear the cache |
+| frame_sequence | Inspect settings, change frame rate, ratio and default export size or match a video |
+| frame_monitors | Switch layout and focus or request Source and Program PNGs together |
 | frame_source | Open, play, pause, seek, mark, patch and place source ranges |
 | frame_tracks | List, add, rename, reorder, mute, sync and remove empty tracks |
 | frame_link | Separate embedded sound, link or unlink aligned clips |
@@ -144,7 +158,7 @@ Use `frame_engine` with the arguments below. Read `frame_status.revision` before
 | --- | --- |
 | Check renderer, active project route and performance | `{"action":"status"}` |
 | Set automatic rendering and preview memory | `{"action":"configure","mode":"auto","cacheMB":256,"readAhead":8}` |
-| Cache a three-second playback range | `{"action":"warm","startFrame":105,"lengthFrames":90}` |
+| Cache 90 frames (three seconds at 30 fps) | `{"action":"warm","startFrame":105,"lengthFrames":90}` |
 | Stop the warm job | `{"action":"cancel"}` |
 | Evict cached frames | `{"action":"clear"}` |
 
@@ -158,8 +172,14 @@ Call `frame_launch` then `frame_status`. Read `project.tracks` in display order,
 | --- | --- |
 | frame_tracks | `{"action":"add","kind":"audio","name":"Dialogue"}` |
 | frame_tracks | `{"action":"sync","track":"T","enabled":true}` |
+| frame_sequence | Inspect settings, change frame rate, ratio and default export size or match a video |
+| frame_monitors | Switch layout and focus or request Source and Program PNGs together |
 | frame_source | `{"action":"open","assetId":"ASSET_ID"}` |
+| frame_sequence | Inspect settings, change frame rate, ratio and default export size or match a video |
+| frame_monitors | Switch layout and focus or request Source and Program PNGs together |
 | frame_source | `{"action":"patch","mode":"both","videoTrack":"V1","audioTrack":"A3","inFrame":15,"outFrame":44}` |
+| frame_sequence | Inspect settings, change frame rate, ratio and default export size or match a video |
+| frame_monitors | Switch layout and focus or request Source and Program PNGs together |
 | frame_source | `{"action":"insert","assetId":"ASSET_ID","startFrame":0}` |
 | frame_edit | `{"operations":[{"op":"duplicate","clipId":"VIDEO_CLIP_ID"}]}` |
 | frame_link | `{"action":"unlink","clipId":"VIDEO_CLIP_ID"}` |
@@ -182,7 +202,27 @@ Replace each clip ID with one from **frame_status**. The following example expec
 
 For tracking, use **frame_track** with action `reference` for the exact isolated canvas. Then use `start` with clipId, absolute timeline startFrame, lengthFrames, mode and a box with normalized left, top, width and height. Poll `status` with includePoints set to true for center coordinates. The `analyze` mode lets you review the path before calling `apply` with mode `blur`, `label` or `follow`. Supply targetClipId for follow. A project change invalidates unapplied tracking results. **frame_project** supports `showcase` for Adrift and `example` for Afterglow.
 
-Use integer frames at 30 fps for timeline positions and lengths. The sourceSeconds field uses seconds. Source monitor marks use integer frames. Read the latest revision before editing. Example arguments for `frame_edit` on a blank timeline follow.
+### Sequence and monitor commands
+
+The server exposes 22 tools. Call `frame_launch` and `frame_status` first. Read `fps`, `sequence`, `source` and `monitors`. Each row below gives the arguments for one call. Replace example IDs and revisions with current values.
+
+| Tool | Example arguments |
+| --- | --- |
+| `frame_project` | `{"action":"new","name":"Portrait","fps":25,"ratio":"9:16","shortEdge":1080}` |
+| `frame_sequence` | `{"action":"status"}` |
+| `frame_sequence` | `{"action":"set","fps":60,"shortEdge":720,"ratio":"16:9","revision":4}` |
+| `frame_sequence` | `{"action":"match","assetId":"video1","revision":5}` |
+| `frame_source` | `{"action":"open","assetId":"video1"}` |
+| `frame_monitors` | `{"action":"set","layout":"dual","focus":"program"}` |
+| `frame_transport` | `{"action":"seek","startFrame":12}` |
+| `frame_source` | `{"action":"seek","frame":24}` |
+| `frame_monitors` | `{"action":"compare"}` |
+
+After creating a project, import video before matching. Add a timeline clip before comparing. Sequence status includes supported presets, dimensions, timecode and audio samples per frame. Omitted fields in `set` retain their values. Refresh the revision and frame numbers after a change. `frame_export.height` optionally overrides the short edge.
+
+Monitor `status` returns layout, focus, visibility and playheads. Set `layout` to `dual` or `single` and `focus` to `source` or `program`. Compare returns labeled Source and Program PNGs from a single snapshot of both heads without seeking. It requires a visual source and a nonempty sequence. At the sequence end it returns the last picture. Monitor state is independent of the project revision.
+
+Use integer frames at the sequence rate for timeline positions and lengths. The sourceSeconds field uses seconds. Source monitor marks use integer frames. Read the latest revision before editing. Example arguments for `frame_edit` on a blank timeline follow.
 
 ```json
 {
@@ -192,23 +232,23 @@ Use integer frames at 30 fps for timeline positions and lengths. The sourceSecon
 }
 ```
 
-MCP saves and exports use new names under **Studio/Projects** and **Studio/Exports**. The desktop app also offers a Windows save dialog. Unsaved work blocks project replacement over MCP. Preview and playback use reduced resolution. Full output uses the selected export dimensions. Very high-resolution media, many cuts, or heavily layered projects can slow live playback. Export requires free space for temporary segments. This version uses one title track and up to 64 combined video and audio tracks, a fixed 30 fps timeline and SDR MP4 export.
+MCP saves and exports use new names under **Studio/Projects** and **Studio/Exports**. The desktop app also offers a Windows save dialog. Unsaved work blocks project replacement over MCP. Preview and playback use reduced resolution. Full output uses the selected export dimensions. Very high-resolution media, many cuts, or heavily layered projects can slow live playback. Export requires free space for temporary segments. This version uses one title track and up to 64 combined video and audio tracks, a selectable constant frame rate and SDR MP4 export.
 
 ## Build and tests
 
 Building the renderer requires Visual Studio C++ x64 build tools and a Windows SDK with FXC. Source and scripts live in the project root. From the project root, run `./build.ps1` for the debug build and `./build.ps1 -Publish` to refresh the portable release with the editor and MCP server closed. The local SDK is in tools/dotnet. On a clean checkout, `./bootstrap.ps1` downloads pinned dependencies, restores NuGet packages and generates the sample media. Use a fresh disposable test folder under work. The tests drive the desktop over stdio and save test projects and renders. Keep them separate from your editing session.
 
 ```powershell
-Copy-Item outputs/v0.6 work/qa06 -Recurse
-python tests/licensing.py qa06
-python tests/engine.py qa06
-python tests/sequence.py qa06
-python tests/precision.py qa06
-python tests/integration.py qa06
-python tests/motion.py qa06
+Copy-Item outputs/v0.7 work/qa07 -Recurse
+python tests/licensing.py qa07
+python tests/engine.py qa07
+python tests/sequence.py qa07
+python tests/precision.py qa07
+python tests/integration.py qa07
+python tests/motion.py qa07
 ```
 
-Use `python tests/benchmark.py qa06` for the Adrift preview and NVENC export benchmark on compatible NVIDIA hardware. The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
+Use `python tests/benchmark.py qa07` for the Adrift preview and NVENC export benchmark on compatible NVIDIA hardware. The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
 
 ## Components
 

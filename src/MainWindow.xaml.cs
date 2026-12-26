@@ -35,10 +35,14 @@ public partial class MainWindow : Window
         TimelineView.Feedback+=s=>Status(s);
         TimelineView.InsertMedia+=(id,track,at)=>Try(()=>Append(id,track,at));
         TimelineView.RangeChanged+=Range;
-        Monitor.SizeChanged+=(_,_)=>{
-            var show=Monitor.ActualWidth>610;
+        ProgramFrame.SizeChanged+=(_,_)=>{
+            double width=ProgramFrame.ActualWidth;
+            var show=width>610;
+            ProgramClock.Visibility=DualFooter.Visibility!=Visibility.Visible&&width>325?Visibility.Visible:Visibility.Collapsed;
+            RateLabel.Visibility=width>301?Visibility.Visible:Visibility.Collapsed;
+            MutePreview.Visibility=width>250?Visibility.Visible:Visibility.Collapsed;
             TimeTotal.Visibility=show?Visibility.Visible:Visibility.Collapsed;
-            ToStart.Visibility=ToEnd.Visibility=Monitor.ActualWidth>470?Visibility.Visible:Visibility.Collapsed;
+            ToStart.Visibility=ToEnd.Visibility=width>470?Visibility.Visible:Visibility.Collapsed;
         };
         playback.FrameReady+=(image,f)=>{
             Monitor.Source=image;
@@ -137,11 +141,12 @@ public partial class MainWindow : Window
         RefreshSource();TimelineView.MinHeight=29+34*Doc.Tracks.Length;
         ProjectLabel.Text=Doc.Name+(edit.Dirty?"  •":"");
         Title=Doc.Name+"  —  FRAME";
+        RateLabel.Text=$"{Doc.Fps} fps";
         RatioButton.Content=Doc.Ratio+"  ▾";
         UndoButton.IsEnabled=edit.CanUndo; RedoButton.IsEnabled=edit.CanRedo;
         var n=Doc.Clips.Count;
-        ClipCount.Text=$"{n} clip{(n==1?"":"s")}    ·    {Doc.Dimensions(1080).Width} × {Doc.Dimensions(1080).Height}";
-        TimeTotal.Text=" / "+TC(Doc.Duration);
+        ClipCount.Text=$"{n} clip{(n==1?"":"s")}    ·    {Doc.Dimensions(Doc.ShortEdge).Width} × {Doc.Dimensions(Doc.ShortEdge).Height}";
+        TimeTotal.Text=" / "+Doc.TC(Doc.Duration);
         EmptyMonitor.Visibility=n==0?Visibility.Visible:Visibility.Collapsed;
         if(n==0)Monitor.Source=null;
         RenderBin();
@@ -170,12 +175,15 @@ public partial class MainWindow : Window
     void Clock(bool follow)
     {
         updateCurve?.Invoke();
-        TimeNow.Text=TC(edit.Head);
+        TimeNow.Text=Doc.TC(edit.Head);
+        updatingProgram=true;
+        ProgramScrub.Maximum=Doc.Duration;ProgramScrub.Value=edit.Head;
+        updatingProgram=false;
         if(follow)TimelineView.Follow();else TimelineView.InvalidateVisual();
     }
     void Seek(int frame)
     {
-        Pause();
+        ActivateMonitor(false);Pause();
         edit.Head=Math.Clamp(frame,0,Doc.Duration);
         Clock(false);playback.Seek(Doc,edit.Head);
     }
@@ -188,7 +196,7 @@ public partial class MainWindow : Window
     {
         if(Doc.Duration==0){Status("Add clips before playing.");return;}
         if(edit.Head>=Doc.Duration)edit.Head=0;
-        StopWarm();SourceClose();PlayIcon.Kind="pause";playback.Play(Doc,edit.Head,muted);
+        StopWarm();ActivateMonitor(false);PlayIcon.Kind="pause";playback.Play(Doc,edit.Head,muted);
     }
     void PlayClick(object? s,RoutedEventArgs? e){if(playback.Playing)Pause();else Play();}
     void TogglePreview(object s,MouseButtonEventArgs e){if(e.ClickCount==2)FullClick(null,null);else PlayClick(null,null);}
@@ -201,7 +209,7 @@ public partial class MainWindow : Window
     void FullClick(object? s,RoutedEventArgs? e)
     {
         if(Cinema.Visibility==Visibility.Visible){Cinema.Visibility=Visibility.Collapsed;WindowState=oldState;}
-        else {Cinema.Visibility=Visibility.Visible;oldState=WindowState;WindowState=WindowState.Maximized;}
+        else {ActivateMonitor(false);Cinema.Visibility=Visibility.Visible;oldState=WindowState;WindowState=WindowState.Maximized;}
     }
     void Range()
     {
@@ -209,14 +217,14 @@ public partial class MainWindow : Window
         adjusting=true;
         HScroll.Maximum=TimelineView.MaxScroll;HScroll.ViewportSize=TimelineView.Page;
         HScroll.Value=TimelineView.Offset;
-        double low=Math.Max(.00008,TimelineView.Page*.5/Math.Max(450,Doc.Duration));
+        double low=Math.Max(.00008,TimelineView.Page*.5/Math.Max(15*Doc.Fps,Doc.Duration));
         ZoomSlider.Value=Math.Clamp(Math.Log(TimelineView.Unit/low)/Math.Log(32/low),0,1);
         adjusting=false;
     }
     void ZoomChanged(object s,RoutedPropertyChangedEventArgs<double> e)
     {
         if(adjusting||TimelineView==null)return;
-        double low=Math.Max(.00008,TimelineView.Page*.5/Math.Max(450,Doc.Duration));
+        double low=Math.Max(.00008,TimelineView.Page*.5/Math.Max(15*Doc.Fps,Doc.Duration));
         TimelineView.Zoom(low*Math.Pow(32/low,e.NewValue));
     }
     void Scrolled(object s,RoutedPropertyChangedEventArgs<double> e)
@@ -385,7 +393,7 @@ public partial class MainWindow : Window
             Grid.SetColumn(meta,1);g.Children.Add(meta);
             meta.Children.Add(new TextBlock{Text=a.Name,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=12});
             string info=a.Kind=="audio"?"Audio":a.Height+"p";
-            meta.Children.Add(new TextBlock{Text=a.Still?"Image  ·  "+a.Width+"×"+a.Height:Short(Frames(a.Duration))+"  ·  "+info,
+            meta.Children.Add(new TextBlock{Text=a.Still?"Image  ·  "+a.Width+"×"+a.Height:Doc.Short(Doc.Frames(a.Duration))+"  ·  "+info,
                 Style=(Style)FindResource("Small"),Margin=new Thickness(0,4,0,0),TextTrimming=TextTrimming.CharacterEllipsis});
             var add=new Button{Content=new Icon{Kind="new",Width=15},Padding=new Thickness(5),VerticalAlignment=VerticalAlignment.Center,ToolTip="Append to timeline"};
             add.Click+=(_,_)=>Try(()=>Append(a.Id));
@@ -436,7 +444,9 @@ public partial class MainWindow : Window
     void OnKey(object s,KeyEventArgs e)
     {
         bool ctrl=Keyboard.Modifiers.HasFlag(ModifierKeys.Control),shift=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        if(!ctrl&&!Curtain.IsVisible&&!Cinema.IsVisible&&Keyboard.FocusedElement is not TextBox&&reel!=null&&SourceKey(e.Key)){e.Handled=true;return;}
+        if(!ctrl&&e.Key==Key.Tab&&reel!=null&&!Curtain.IsVisible&&!Cinema.IsVisible&&Keyboard.FocusedElement is not TextBox)
+        {ActivateMonitor(!sourceActive);e.Handled=true;return;}
+        if(!ctrl&&!Curtain.IsVisible&&!Cinema.IsVisible&&Keyboard.FocusedElement is not TextBox&&reel!=null&&(sourceActive||e.Key is Key.Escape or Key.OemComma or Key.OemPeriod)&&SourceKey(e.Key)){e.Handled=true;return;}
         if(e.Key==Key.Escape)
         {
             if(Curtain.IsVisible)DismissClick(null,null);
@@ -463,7 +473,7 @@ public partial class MainWindow : Window
             case Key.Space:PlayClick(null,null);break;
             case Key.Home:StartClick(null,null);break;
             case Key.End:EndClick(null,null);break;
-            case Key.Left:case Key.Right:Seek(edit.Head+(e.Key==Key.Left?-1:1)*(shift?30:1));TimelineView.Follow();break;
+            case Key.Left:case Key.Right:Seek(edit.Head+(e.Key==Key.Left?-1:1)*(shift?Doc.Fps:1));TimelineView.Follow();break;
             case Key.Delete:case Key.Back:DeleteClick(null,null);break;
             case Key.S:CutClick(null,null);break;
             case Key.F:FullClick(null,null);break;

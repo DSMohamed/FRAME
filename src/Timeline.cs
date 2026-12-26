@@ -58,7 +58,7 @@ public sealed class Timeline : FrameworkElement
     public void Fit()
     {
         Fitted=true;Offset=0;
-        int frames=Editor.Doc.Duration>0?Editor.Doc.Duration:450;
+        int frames=Editor.Doc.Duration>0?Editor.Doc.Duration:15*Editor.Doc.Fps;
         Unit=Math.Clamp(Page*.945/frames,.00008,32);
         UpdateRange();
     }
@@ -71,7 +71,7 @@ public sealed class Timeline : FrameworkElement
     {
         var px=Math.Clamp(anchor??X(Editor.Head),Left,Left+Page);
         var before=(px+Offset-Left)/Unit;
-        Unit=Math.Clamp(step,Math.Max(.00008,Page*.5/Math.Max(Editor.Doc.Duration,450)),32);
+        Unit=Math.Clamp(step,Math.Max(.00008,Page*.5/Math.Max(Editor.Doc.Duration,15*Editor.Doc.Fps)),32);
         Offset=before*Unit-px+Left;
         Fitted=false; UpdateRange();
     }
@@ -131,17 +131,18 @@ public sealed class Timeline : FrameworkElement
             }
             if(off)Line(d,B("FF8054"),cx-7,cy-7,cx+7,cy+7,1.8);
         }
-        Label(d,TC(Editor.Head),13,Top/2,B("FF986F"),12,102,Mono);
+        Label(d,Editor.Doc.TC(Editor.Head),13,Top/2,B("FF986F"),12,102,Mono);
         d.PushClip(new RectangleGeometry(new Rect(Left,0,Page,ActualHeight)));
-        int[] steps=[1,2,5,10,15,30,60,90,150,300,450,600,900,1800,3600,9000,18000,54000,108000,216000,432000,864000,1728000];
-        int step=steps.FirstOrDefault(f=>f*Unit>=82,1728000);
+        int[] seconds=[1,2,3,5,10,15,20,30,60,120,300,600,1800,3600,7200,14400,28800,57600];
+        int[] steps=[1,2,5,10,15,..seconds.Select(s=>s*doc.Fps)];
+        int step=steps.FirstOrDefault(f=>f*Unit>=82,steps[^1]);
         for(int t=At(Left)/step*step;t<At(ActualWidth)+step;t+=step)
         {
             double x=X(t);
             Line(d,B("34363E"),x,Top,x,ActualHeight);
             Line(d,B("777B85"),x,Top-8,x,Top);
             for(int j=1;j<5;j++)Line(d,B("51535E"),x+j*Unit*step/5,Top-4,x+j*Unit*step/5,Top);
-            string stamp=step<30?TC(t)[3..]:t>=108000?TC(t)[..8]:Short(t);
+            string stamp=step<doc.Fps?Editor.Doc.TC(t)[3..]:t>=3600*doc.Fps?Editor.Doc.TC(t)[..8]:doc.Short(t);
             Label(d,stamp,x+6,Top/2-1,B("AFB3C0"),11,100,Mono);
         }
         foreach(var c in doc.Clips)
@@ -187,8 +188,8 @@ public sealed class Timeline : FrameworkElement
             var a=Editor.Doc.Source(c.Media);
             if(!c.VideoOnly&&a.Audio&&c.Gain>0&&Thumbs.TryGetValue(ThumbKey(a,true),out var wave))
             {
-                double inset=c.In*30/c.Speed*Unit;
-                double full=a.Duration*30/c.Speed*Unit;
+                double inset=c.In*Editor.Doc.Fps/c.Speed*Unit;
+                double full=a.Duration*Editor.Doc.Fps/c.Speed*Unit;
                 if(full>0)
                 {
                     double sourceL=Math.Clamp((begin-x+inset)/full,0,.9999), sourceR=Math.Clamp((end-x+inset)/full,sourceL+.00001,1);
@@ -208,7 +209,7 @@ public sealed class Timeline : FrameworkElement
         if(c.IsTitle)tx+=20;
         string name=(c.Link==null?"":"↔  ")+Editor.Doc.Label(c)+(c.Speed!=1?$"  ·  {c.Speed:0.##}×":"");
         Label(d,name,tx,y+hh*(audio||waveform?.27:hh>=47 && !c.IsTitle?.36:.5),B("F5F7FD"),12,end-tx-6,Bold);
-        if(!audio && !waveform && !c.IsTitle && hh>=47)Label(d,TC(c.Length)[3..],tx,y+hh*.71,highlight,11,end-tx-4,Mono);
+        if(!audio && !waveform && !c.IsTitle && hh>=47)Label(d,Editor.Doc.TC(c.Length)[3..],tx,y+hh*.71,highlight,11,end-tx-4,Mono);
         if(c.FadeIn>0)Line(d,highlight,x,y+hh,x+Math.Min(c.Length,c.FadeIn)*Unit,y,1.2);
         if(c.FadeOut>0)Line(d,highlight,x+width,y+hh,x+width-Math.Min(c.Length,c.FadeOut)*Unit,y,1.2);
         if(c.Transition!="none")
@@ -300,12 +301,12 @@ public sealed class Timeline : FrameworkElement
         var a=c.Media==null?null:Editor.Doc.Source(c.Media);
         if(mode==Mode.Left)
         {
-            int min=a==null||a.Still?0:Math.Max(0,c.Start-(int)Math.Floor(c.In*30/c.Speed+.001));
-            ghost.TrimLeft(Math.Clamp(SnapFrame(c.Start+delta,c),min,c.End-1));
+            int min=a==null||a.Still?0:Math.Max(0,c.Start-(int)Math.Floor(c.In*Editor.Doc.Fps/c.Speed+.001));
+            ghost.TrimLeft(Math.Clamp(SnapFrame(c.Start+delta,c),min,c.End-1),Editor.Doc.Fps);
         }
         else if(mode==Mode.Right)
         {
-            int max=a==null||a.Still?2592000:Math.Max(1,Frames((a.Duration-c.In)/c.Speed));
+            int max=a==null||a.Still?Editor.Doc.MaxFrame:Math.Max(1,Editor.Doc.Frames((a.Duration-c.In)/c.Speed));
             ghost.Length=Math.Clamp(SnapFrame(c.End+delta,c)-c.Start,1,max);
         }
         else
@@ -315,7 +316,7 @@ public sealed class Timeline : FrameworkElement
             ghost.Start=Math.Max(0,start);
             if(Track(pt.Y)[0]==c.Track[0])ghost.Track=Track(pt.Y);
         }
-        Feedback?.Invoke($"{ghost.Track}     {TC(ghost.Start)}   →   {TC(ghost.End)}     ·     Duration  {TC(ghost.Length)}");
+        Feedback?.Invoke($"{ghost.Track}     {Editor.Doc.TC(ghost.Start)}   →   {Editor.Doc.TC(ghost.End)}     ·     Duration  {Editor.Doc.TC(ghost.Length)}");
         InvalidateVisual();
     }
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

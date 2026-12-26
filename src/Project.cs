@@ -5,14 +5,9 @@ namespace Frame;
 
 public static class Format
 {
-    public const int Fps = 30;
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { MaxDepth = 40 };
     public static string Id() => Guid.NewGuid().ToString("N")[..12];
-    public static int Frames(double seconds) => checked((int)Math.Round(seconds * Fps, MidpointRounding.AwayFromZero));
     public static string Num(double n) => n.ToString("0.######", CultureInfo.InvariantCulture);
-    public static string Sec(int f) => Num(f / (double)Fps);
-    public static string TC(int f) => $"{f / 108000:00}:{f / 1800 % 60:00}:{f / 30 % 60:00}:{f % 30:00}";
-    public static string Short(int f) => $"{f / 1800:00}:{f / 30 % 60:00}";
     public static void Require(bool ok, string error)
     {
         if (!ok) throw new InvalidOperationException(error);
@@ -39,6 +34,7 @@ public record Asset
     public string Path {get;init;} = "";
     public string Kind {get;init;} = "video";
     public bool Audio {get;init;}
+    public double SourceFps {get;init;}
     public int Width {get;init;}
     public int Height {get;init;}
     public double Duration {get;init;}
@@ -82,10 +78,10 @@ public record Clip
     }
     [JsonIgnore] public int End => Start + Length;
     [JsonIgnore] public bool IsTitle => Track == "T";
-    public void TrimLeft(int at)
+    public void TrimLeft(int at,int fps)
     {
         ShiftKeys(Start-at);
-        if (Media != null) In = Math.Max(0, In + (at - Start) * Speed / Format.Fps);
+        if (Media != null) In = Math.Max(0, In + (at - Start) * Speed / fps);
         Length -= at - Start;
         Start = at;
     }
@@ -94,7 +90,7 @@ public record Clip
 public partial class Project
 {
     public static readonly string[] Ratios = ["16:9", "9:16", "1:1", "4:5"];
-    public int Version {get; set;} = 4;
+    public int Version {get; set;} = 5;
     public List<Cue> Markers {get;set;}=[];
     public string Name {get;set;} = "Untitled";
     public string Ratio {get;set;} = "16:9";
@@ -102,7 +98,7 @@ public partial class Project
     public List<Clip> Clips {get;set;} = [];
     public List<string> Muted {get;set;} = [];
     [JsonIgnore] public int Duration => Clips.Count == 0 ? 0 : Clips.Max(c => c.End);
-    public Project Clone() => new() { Tracks=[..Tracks], SyncLocks=[..SyncLocks], TrackNames=new(TrackNames), Markers=[..Markers], Name=Name, Ratio=Ratio, Assets=[..Assets], Clips=Clips.Select(c=>c with {}).ToList(), Muted=[..Muted] };
+    public Project Clone() => new() { Fps=Fps, ShortEdge=ShortEdge, Tracks=[..Tracks], SyncLocks=[..SyncLocks], TrackNames=new(TrackNames), Markers=[..Markers], Name=Name, Ratio=Ratio, Assets=[..Assets], Clips=Clips.Select(c=>c with {}).ToList(), Muted=[..Muted] };
     public Clip Find(string? id) => Clips.FirstOrDefault(c=>c.Id==id) ?? throw new InvalidOperationException("Select an existing clip.");
     public Asset Source(string? id) => Assets.FirstOrDefault(a=>a.Id==id) ?? throw new InvalidOperationException("Media not found.");
     public string Label(Clip c) => c.IsTitle ? c.Text.ReplaceLineEndings(" ") : Source(c.Media).Name;
@@ -119,7 +115,7 @@ public partial class Project
         var a=Source(media);
         track ??= DefaultTrack(a.Kind=="audio"?'A':'V');
         var c=new Clip { Media=media, Track=track, Start=at??TrackEnd(track), In=from, Speed=speed,
-            Length=length??(a.Still?150:Math.Max(1, Format.Frames((a.Duration-from)/speed))) };
+            Length=length??(a.Still?5*Fps:Math.Max(1, Frames((a.Duration-from)/speed))) };
         Clips.Add(c);
         return c;
     }
@@ -134,7 +130,7 @@ public partial class Project
         var c=Find(id);
         Format.Require(at>c.Start && at<c.End,"Move the playhead inside the clip to split.");
         var b=c with { Id=Format.Id(), FadeIn=0, Transition="none" };
-        b.TrimLeft(at);
+        b.TrimLeft(at,Fps);
         c.Length=at-c.Start;
         c.FadeOut=0;
         Clips.Add(b);
@@ -149,23 +145,23 @@ public partial class Project
     public void Validate(bool files=false)
     {
         ValidateSequence();
-        Format.Require(Version==4 && Markers.All(m=>m.Frame is >=0 and <=2592000 && m.Label.Length<=100) && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
+        Format.Require(Version==5 && Rates.Contains(Fps) && Sizes.Contains(ShortEdge) && Markers.All(m=>m.Frame>=0 && m.Frame<=MaxFrame && m.Label.Length<=100) && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
         Format.Require(Assets.Count<=2048 && Clips.Count<=5000, "This project exceeds the clip limit.");
         var ids = new HashSet<string>();
         foreach(var a in Assets)
         {
             Format.Require(Regex.IsMatch(a.Id,"^[a-z0-9]{1,32}$") && ids.Add(a.Id) && a.Kind is "image" or "video" or "audio" &&
-                a.Duration is >=0 and <=86400 && a.Width is >=0 and <=32768 && a.Height is >=0 and <=32768, "Invalid media entry.");
+                a.SourceFps>=0 && double.IsFinite(a.SourceFps) && a.Duration is >=0 and <=86400 && a.Width is >=0 and <=32768 && a.Height is >=0 and <=32768, "Invalid media entry.");
             if(files) CheckPath(a.Path);
         }
         foreach(var c in Clips)
         {
             Format.Require(Regex.IsMatch(c.Id,"^[a-z0-9]{1,32}$") && ids.Add(c.Id) && Tracks.Contains(c.Track),"Invalid clip or track.");
-            Format.Require(c.Start is >=0 and <=2592000 && c.Length is >=1 and <=2592000 && c.End<=2592000, "Clips must be at least one frame, within 24 hours.");
+            Format.Require(c.Start>=0 && c.Start<=MaxFrame && c.Length>=1 && c.Length<=MaxFrame-c.Start, "Clips must be at least one frame, within 24 hours.");
             Format.Require(c.Speed is >=.25 and <=4 && c.Gain is >=0 and <=3 && c.Zoom is >=.1 and <=4 &&
                 c.X is >=-1 and <=1 && c.Y is >=-1 and <=1 && c.Opacity is >=0 and <=1 &&
                 c.Brightness is >=-.5 and <=.5 && c.Saturation is >=0 and <=3 && c.In is >=0 and <=86400 &&
-                c.FadeIn is >=0 and <=1800 && c.FadeOut is >=0 and <=1800, "Clip settings outside allowed range.");
+                c.FadeIn>=0 && c.FadeIn<=60*Fps && c.FadeOut>=0 && c.FadeOut<=60*Fps, "Clip settings outside allowed range.");
             Motion.Validate(c);
             if(c.IsTitle)
             {
@@ -176,7 +172,7 @@ public partial class Project
             {
                 var a=Source(c.Media);
                 Format.Require(c.Track.StartsWith('A') ? a.Audio : a.Kind!="audio", "Move audio to audio tracks and visuals to video tracks.");
-                Format.Require(a.Still || (c.In<a.Duration && c.In + c.Length*c.Speed/30 <= a.Duration+c.Speed/30+.001), "Trim exceeds source duration.");
+                Format.Require(a.Still || (c.In<a.Duration && c.In + c.Length*c.Speed/Fps <= a.Duration+c.Speed/Fps+.001), "Trim exceeds source duration.");
             }
         }
         foreach(var t in Tracks)
@@ -201,7 +197,7 @@ public partial class Project
             if(a.Path==Path.GetFileName(a.Path))
                 p.Assets[i]=a with { Path=Path.Combine(Path.GetDirectoryName(file)!,a.Path) };
         }
-        if(p.Version is 1 or 2 or 3)p.Version=4;
+        if(p.Version is >=1 and <=4){p.Version=5;p.Fps=30;p.ShortEdge=1080;}
         p.Validate(true);
         return p;
     }
@@ -251,6 +247,7 @@ public sealed class Editor
         undo.Add(Doc);
         if(undo.Count>80)undo.RemoveAt(0);
         redo.Clear();
+        Head=next.ConvertFrame(Head,Doc.Fps);
         Doc=next; Dirty=true;
         if(select!=null) Selected=select;
         Notify(label);
@@ -260,6 +257,7 @@ public sealed class Editor
         var from=forward ? redo:undo;
         var to=forward ? undo:redo;
         Format.Require(from.Count>0,forward?"Nothing to redo.":"Nothing to undo.");
+        Head=from[^1].ConvertFrame(Head,Doc.Fps);
         to.Add(Doc); Doc=from[^1]; from.RemoveAt(from.Count-1);
         Dirty=true;
         Notify(forward?"Redo":"Undo");

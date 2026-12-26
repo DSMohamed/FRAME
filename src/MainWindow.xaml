@@ -19,7 +19,7 @@
           </Canvas>
         </Viewbox>
         <TextBlock Text="FRAME" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-        <TextBlock Text="0.6" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
+        <TextBlock Text="0.7" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
         <Border Style="{StaticResource Separator}" Margin="19,0,12,0"/>
         <Button ToolTip="New project  ·  Ctrl+N" Click="NewClick"><f:Icon Kind="new"/></Button>
         <Button ToolTip="Open project  ·  Ctrl+O" Click="OpenClick"><f:Icon Kind="open"/></Button>
@@ -69,25 +69,36 @@
           </StackPanel>
         </Grid>
       </Border>
-      <Border Grid.Column="2" Style="{StaticResource Panel}">
+      <Grid Grid.Column="2" ClipToBounds="True">
+        <Grid.ColumnDefinitions><ColumnDefinition x:Name="SourceColumn" Width="0"/><ColumnDefinition x:Name="ProgramColumn"/></Grid.ColumnDefinitions>
+        <Border x:Name="SourceFrame" Style="{StaticResource Panel}" Visibility="Collapsed" ClipToBounds="True">
+          <DockPanel x:Name="SourcePanel" Margin="5,0" LastChildFill="True"/>
+        </Border>
+        <Border Grid.Column="1" x:Name="ProgramFrame" Style="{StaticResource Panel}" ClipToBounds="True">
         <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/><RowDefinition Height="52"/></Grid.RowDefinitions>
-          <DockPanel Grid.RowSpan="3" Panel.ZIndex="5" x:Name="SourcePanel" Background="{StaticResource Surface}" Visibility="Collapsed" LastChildFill="True"/>
-          <DockPanel Margin="16,0,10,0">
-            <f:Icon Kind="monitor" Margin="0,0,9,0"/>
+          <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="52"/></Grid.RowDefinitions>
+          <DockPanel Margin="10,0,6,0">
             <TextBlock Text="Program" Style="{StaticResource Head}"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <TextBlock Text="30 fps" Style="{StaticResource Small}" Margin="0,0,14,0"/>
-              <Button x:Name="RatioButton" Style="{StaticResource Quiet}" VerticalAlignment="Center" ToolTip="Canvas aspect ratio" Click="RatioClick" Content="16:9" FontSize="12" Padding="12,3" MinHeight="26"/>
+              <Button x:Name="ShowSource" Content="Source" Visibility="Collapsed" ToolTip="Switch to Source · Tab" FontSize="12"/>
+              <TextBlock x:Name="RateLabel" Text="30 fps" Style="{StaticResource Small}" Margin="0,0,14,0"/>
+              <Button x:Name="RatioButton" Style="{StaticResource Quiet}" VerticalAlignment="Center" ToolTip="Sequence settings" Click="RatioClick" Content="16:9" FontSize="12" Padding="12,3" MinHeight="26"/>
               <Button Click="FullClick" ToolTip="Fullscreen preview  ·  F" Margin="5,0,0,0" VerticalAlignment="Center"><f:Icon Kind="expand" Width="16"/></Button>
             </StackPanel>
           </DockPanel>
-          <Grid Grid.Row="1" Background="#0C0D11">
+          <Grid Grid.Row="1" Background="Black">
             <Image x:Name="Monitor" Stretch="Uniform" MouseLeftButtonDown="TogglePreview" RenderOptions.BitmapScalingMode="HighQuality"/>
             <TextBlock x:Name="EmptyMonitor" Text="Add media to the timeline" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#858B97"/>
           </Grid>
-          <Grid Grid.Row="2" Margin="13,0">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel x:Name="DualFooter" Grid.Row="2" Visibility="Collapsed" Height="58" Margin="6,0">
+            <Slider x:Name="ProgramScrub" Margin="0,5,0,6" Minimum="0" TickFrequency="1" IsMoveToPointEnabled="True" IsSnapToTickEnabled="True" ToolTip="Seek Program"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <TextBlock Text="{Binding Text, ElementName=TimeNow}" FontSize="13" FontFamily="Consolas" Foreground="{StaticResource Accent}"/>
+              <TextBlock Text="{Binding Text, ElementName=TimeTotal}" FontSize="13" FontFamily="Consolas" Foreground="{StaticResource Dim}"/>
+            </StackPanel>
+          </StackPanel>
+          <Grid Grid.Row="3" Margin="6,0">
+            <StackPanel x:Name="ProgramClock" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="00:00:00:00" x:Name="TimeNow" VerticalAlignment="Center" Foreground="{StaticResource Accent}" FontSize="13" FontFamily="Consolas"/>
               <TextBlock Text=" / 00:00:00:00" x:Name="TimeTotal" VerticalAlignment="Center" Foreground="#A0A4B0" FontSize="12" FontFamily="Consolas"/>
             </StackPanel>
@@ -98,10 +109,11 @@
               <Button ToolTip="Next frame  ·  →" Click="NextClick"><f:Icon Kind="next"/></Button>
               <Button x:Name="ToEnd" ToolTip="End" Click="EndClick"><f:Icon Kind="end"/></Button>
             </StackPanel>
-            <Button ToolTip="Mute preview  ·  M" Click="MuteClick" HorizontalAlignment="Right" VerticalAlignment="Center"><f:Icon x:Name="MuteIcon" Kind="audio"/></Button>
+            <Button x:Name="MutePreview" ToolTip="Mute preview  ·  M" Click="MuteClick" HorizontalAlignment="Right" VerticalAlignment="Center"><f:Icon x:Name="MuteIcon" Kind="audio"/></Button>
           </Grid>
         </Grid>
-      </Border>
+        </Border>
+      </Grid>
       <Border Grid.Column="4" Style="{StaticResource Panel}">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/></Grid.RowDefinitions>

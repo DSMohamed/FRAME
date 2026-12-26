@@ -44,7 +44,7 @@ public static class Motion
         foreach(var k in c.Keys)
         {
             Check(c,k.Property,k.Value);
-            Require(seen.Add((k.Property,k.Frame)) && k.Frame is >=-2592000 and <=5184000 &&
+            Require(seen.Add((k.Property,k.Frame)) && k.Frame is >=-5184000 and <=10368000 &&
                 Easings.Contains(k.Ease) && k.X1 is >=0 and <=1 && k.X2 is >=0 and <=1 &&
                 k.Y1 is >=-2 and <=3 && k.Y2 is >=-2 and <=3,"Invalid or duplicated keyframe.");
         }
@@ -133,7 +133,7 @@ public static class Motion
     }
     // Evaluate volume at 10 ms intervals. Split power curves and Bézier curves
     // into short linear spans to keep the audio filter deterministic after seeks.
-    public static string Volume(Clip c,int offset)
+    public static string Volume(Clip c,int offset,int fps)
     {
         var keys=c.Keys.Where(k=>k.Property=="gain").OrderBy(k=>k.Frame).ToArray();
         if(keys.Length==0)return "volume="+Num(c.Gain);
@@ -147,7 +147,7 @@ public static class Motion
                 points.Add((f,At(c,"gain",f),false));
             }
         }
-        string fvar=$"(t*30+{offset})";
+        string fvar=$"(t*{fps}+{offset})";
         string Tree(int lo,int hi)
         {
             if(hi==lo){

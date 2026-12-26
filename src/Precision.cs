@@ -10,13 +10,13 @@ public partial class MainWindow
     void Precision(string op,string? id,string track,int at,int n,string? asset,double source,string label)
     {
         var p=Doc.Clone();
-        Require(Actions.Contains(op)&&p.Tracks.Contains(track)&&at is >=0 and <=2592000 && n is >=-2592000 and <=2592000,"Invalid operation, track or frame range.");
+        Require(Actions.Contains(op)&&p.Tracks.Contains(track)&&at>=0&&at<=p.MaxFrame && n>=-p.MaxFrame&&n<=p.MaxFrame,"Invalid operation, track or frame range.");
         Clip[] Row()=>p.Clips.Where(t=>t.Track==track).OrderBy(t=>t.Start).ToArray();
         void Left(Clip t,int f)
         {
-            Require(t.Media==null||p.Source(t.Media).Still||t.In+(f-t.Start)*t.Speed/30>=-.000001,"Not enough source footage before this clip.");
+            Require(t.Media==null||p.Source(t.Media).Still||t.In+(f-t.Start)*t.Speed/p.Fps>=-.000001,"Not enough source footage before this clip.");
             var old=t with {};
-            t.TrimLeft(f);p.Match(t,old);
+            t.TrimLeft(f,p.Fps);p.Match(t,old);
             p.Partner(t)?.ShiftKeys(old.Start-f);
         }
         if(op is "marker" or "unmark"){
@@ -24,7 +24,7 @@ public partial class MainWindow
             if(op=="marker")p.Markers.Add(new(at,label));
         }
         else if(op is "insert" or "overwrite" or "lift" or "extract"){
-            Require(n>0&&at+n<=2592000,"Enter a positive frame count.");
+            Require(n>0&&at+n<=p.MaxFrame,"Enter a positive frame count.");
             p.RangeEdit([track],op,at,n);
             if(op is "insert" or "overwrite")id=p.Insert(asset!,track,at,source,n).Id;
         }else{
@@ -33,7 +33,7 @@ public partial class MainWindow
             var after=Row().FirstOrDefault(x=>x.Start==c.End);
             if(op=="slip"){
                 Require(c.Media!=null&&!p.Source(c.Media).Still,"Select moving footage or audio.");
-                c.In=Math.Round(c.In+n/30d,8);
+                c.In=Math.Round(c.In+n/(double)p.Fps,8);
             }else if(op=="stretch"){
                 Require(c.Media!=null&&!p.Source(c.Media).Still&&n>0,"Enter a positive new duration for audio or video.");
                 c.Speed*=c.Length/(double)n;c.Length=n;

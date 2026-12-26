@@ -2,7 +2,7 @@
 
 ## Where each frame goes
 
-1. The timeline stays at 30 fps. FFmpeg handles decoding, source timestamps, audio and encoding. Simple timelines keep the existing FFmpeg filter graph. A visual key, transition or entry in a visual clip’s effect dictionary selects the motion compositor for that project.
+1. The project owns the timebase. Each supported frame rate divides 48,000 evenly, so the audio decoder reads exactly 48,000 / fps stereo sample frames per video frame. Trimming, delay, gain curves, speech, tracking, playback deadlines and both video render paths use the snapshot rate. Segmented exports use a 120,000 Hz video timescale, divisible by every preset. FFmpeg handles decoding, source timestamps, audio and encoding. Simple timelines keep the existing FFmpeg filter graph. A visual key, transition or entry in a visual clip’s effect dictionary selects the motion compositor for that project.
 2. For motion, C# evaluates clip-local curves, computes layer order and prepares inverse transforms. The native C++ sidecar submits one Direct3D 11 compute dispatch per visible layer. The shader samples BGRA source pixels, applies the transform and color controls, and blends the incoming and outgoing clips over earlier layers. A packed 32-bit canvas stays on the GPU between layers. One readback returns each finished frame to the editor or encoder.
 3. Spatial filters, mask blur, sharpening, glow, mosaic and seeded grain use the reference CPU transform, filtering and grading path for that layer. The GPU still handles its transition and blend. WPF rasterizes text. OpenCV handles object analysis. NVENC is selected separately and only controls encoding.
 4. The native DLL requires Direct3D feature level 11.0 on a hardware adapter. Automatic falls back to the reference renderer if the DLL, adapter or device fails. GPU mode checks availability when selected. A runtime failure discards the partial composite and retries the same frame on CPU. Restart the editor after repairing the driver or restoring the DLL.
@@ -11,7 +11,7 @@ The renderer uses the default Direct3D hardware adapter. Transfers between syste
 
 ## Frame reuse and playback
 
-Paused previews cache PNGs at the requested size. The playback cache stores 360-line base-resolution BGRA frames. Entries use an immutable project snapshot identity, a source file size and timestamp fingerprint, renderer state, frame number, resolution and format. Asset previews reuse a one-clip source snapshot. A cache generation prevents older in-flight requests from writing back after a clear. Clear manually after an external media change that preserves both length and modification time.
+Paused previews cache PNGs at the requested size. The playback cache stores 360-line base-resolution BGRA frames. Entries use an immutable project snapshot identity, a source file size and timestamp fingerprint, renderer state, frame number, resolution and format. Asset previews reuse a one-clip source snapshot per asset and sequence rate. The default cache warm range covers two seconds at that rate. A cache generation prevents older in-flight requests from writing back after a clear. Clear manually after an external media change that preserves both length and modification time.
 
 The least recently used entries are evicted at the configured byte limit or 4,096 entries. A 640 × 360 BGRA frame takes 921,600 bytes. The default 256 MiB fits approximately 291 such frames before other entries. The limit counts retained payloads. Decoder buffers, queued frames, WPF images, the existing title-image disk cache and GPU textures consume additional memory. Under high reported system memory load, export preparation releases the frame cache and requests a compacting collection. Extremely large projects can still exhaust memory.
 
@@ -38,7 +38,7 @@ The engine test exercises CPU and GPU routes, six preview comparisons, repeat hi
 
 ## Local measurements
 
-The benchmark uses the bundled 360-frame Adrift project on Windows x64 with a Ryzen 7 5800X and RTX 3070. Run `python tests/benchmark.py qa06` on an isolated build. It excludes the first request, reports the median of seven additional MCP requests for frame 130 and times a single 1080p NVENC export including completion polling. It verifies the frame count. These are end-to-end observations from this PC. Caching, other applications, source format, drivers and project complexity affect results.
+The benchmark uses the bundled 360-frame Adrift project on Windows x64 with a Ryzen 7 5800X and RTX 3070. Run `python tests/benchmark.py qa07` on an isolated build. It excludes the first request, reports the median of seven additional MCP requests for frame 130 and times a single 1080p NVENC export including completion polling. It verifies the frame count. These are end-to-end observations from this PC. Caching, other applications, source format, drivers and project complexity affect results.
 
 
 | Adrift workload | v0.4.0 | v0.5.0 |

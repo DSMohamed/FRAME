@@ -30,9 +30,9 @@ static class FrameCache
     static long serial,generation,used,hits,misses,evictions,rawHits;
     public static int LimitMB {get;private set;}=256;
     const long MB=1024*1024;
-    static readonly ConditionalWeakTable<Asset,Project> sources=new();
-    public static Project Source(Asset a)=>sources.GetValue(a,asset=>{
-        var p=new Project{Assets=[asset],Ratio=asset.Width<asset.Height?"9:16":"16:9"};
+    static readonly ConditionalWeakTable<Asset,System.Collections.Concurrent.ConcurrentDictionary<int,Project>> sources=new();
+    public static Project Source(Asset asset,int fps)=>sources.GetOrCreateValue(asset).GetOrAdd(fps,rate=>{
+        var p=new Project{Fps=rate,Assets=[asset],Ratio=Project.NearestRatio(asset)};
         p.Insert(asset.Id);
         return p;
     });

@@ -31,7 +31,7 @@ public partial class MainWindow
             {
                 case "add":
                     c=p.Insert(Get(o,"assetId"),Opt(o,"track"),start,NumVal(o,"sourceSeconds")??0,len,NumVal(o,"speed")??1);break;
-                case "title":c=p.Title(Get(o,"text"),start??edit.Head,len??90);break;
+                case "title":c=p.Title(Get(o,"text"),start??edit.Head,len??3*p.Fps);break;
                 case "update":c=p.Find(Get(o,"clipId"));break;
                 case "duplicate":changed.Add(p.Duplicate(p.Find(Get(o,"clipId"))).Id);continue;
                 case "split":changed.Add(p.Split(Get(o,"clipId"),o.GetProperty("startFrame").GetInt32()).Id);continue;
@@ -70,7 +70,7 @@ public partial class MainWindow
         }
         PipeStatus.Text="MCP connected";
         if(tool=="frame_status")return Mcp.Text(new{edit.Revision,edit.Dirty,edit.FileName,edit.Selected,edit.CanUndo,edit.CanRedo,playing=playback.Playing,playhead=edit.Head,
-            fps=30,durationFrames=Doc.Duration,project=Doc,engine=EngineStatus(),source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version=Licensing.Version});
+            fps=Doc.Fps,sequence=SequenceInfo(),monitors=MonitorInfo(),durationFrames=Doc.Duration,project=Doc,engine=EngineStatus(),source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version=Licensing.Version});
         if(tool=="frame_engine"&&Get(o,"action")=="status")return EngineCommand(o);
         if(tool=="frame_motion_info")return MotionDetails(o);
         if(tool=="frame_track"&&Get(o,"action") is "reference" or "status" or "cancel")return await TrackCommand(o);
@@ -87,7 +87,7 @@ public partial class MainWindow
             {
                 var a=p.Source(asset);
                 Require(a.Kind!="audio","Choose a visual asset.");
-                p=FrameCache.Source(a);
+                p=FrameCache.Source(a,p.Fps);
                 if(!o.TryGetProperty("frames",out _))frames=[0];
             }
             Require(frames.Length is >0 and <=6 && frames.All(n=>n>=0&&n<p.Duration),"Request 1–6 frames inside the sequence.");
@@ -95,7 +95,7 @@ public partial class MainWindow
             foreach(int frame in frames)
             {
                 var png=await Media.Preview(p,frame,frames.Length==1?540:360,lifetime.Token);
-                content.Add(new{type="text",text=$"Revision {rev} · frame {frame} · {TC(frame)}"});
+                content.Add(new{type="text",text=$"Revision {rev} · frame {frame} · {p.TC(frame)}"});
                 content.Add(new{type="image",mimeType="image/png",data=Convert.ToBase64String(png)});
             }
             return new{content};
@@ -104,6 +104,8 @@ public partial class MainWindow
         if(Int(o,"revision") is int expected)Require(expected==edit.Revision,"Revision changed. Refresh frame_status before editing.");
         switch(tool)
         {
+            case "frame_sequence":return await SequenceCommand(o);
+            case "frame_monitors":return await MonitorCommand(o);
             case "frame_engine":return EngineCommand(o);
             case "frame_source":return SourceCommand(o);
             case "frame_tracks":return TracksCommand(o);
@@ -122,7 +124,7 @@ public partial class MainWindow
                 switch(action)
                 {
                     case "new":
-                        edit.Open(new Project{Name=Opt(o,"name")??"Untitled",Ratio=Opt(o,"ratio")??"16:9"});
+                        edit.Open(new Project{Name=Opt(o,"name")??"Untitled",Ratio=Opt(o,"ratio")??"16:9",Fps=Int(o,"fps")??30,ShortEdge=Int(o,"shortEdge")??1080});
                         TimelineView.Fit();File.Delete(Previous);break;
                     case "example":OpenDemo();break;
                     case "showcase":OpenShowcase();break;
@@ -141,7 +143,7 @@ public partial class MainWindow
                 string history=Get(o,"action");Require(history is "redo" or "undo","Use undo or redo.");
                 edit.History(history=="redo");return Mcp.Text(new{edit.Revision});
             case "frame_export":
-                int height=Int(o,"height")??1080;
+                int height=Int(o,"height")??Doc.ShortEdge;
                 Require(height is 720 or 1080 or 2160,"Invalid resolution.");
                 BeginExport(Target(o,false),height,Opt(o,"encoder")!="cpu",false);
                 return Mcp.Text(ExportState());

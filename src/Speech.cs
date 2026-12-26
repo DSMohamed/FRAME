@@ -29,7 +29,7 @@ public partial class MainWindow
             DialogContent.Children.Add(Label("Select a video with sound or an audio clip to generate captions or remove quiet passages."));
             DialogContent.Children.Add(ActionButton("Done",()=>DismissClick(null,null),true));return;
         }
-        DialogContent.Children.Add(Label(Doc.Label(c)+"   ·   "+TC(c.Length),true));
+        DialogContent.Children.Add(Label(Doc.Label(c)+"   ·   "+Doc.TC(c.Length),true));
         var info=Label("Generate editable titles on the T track using local speech recognition. Check the words and timing before export.");
         info.Margin=new Thickness(0,10,0,12);DialogContent.Children.Add(info);
         var lang=Field("Spoken language  ·  auto, en, ar, fr…","auto");
@@ -68,7 +68,7 @@ public partial class MainWindow
         try
         {
             // Isolate this source clip, preserving speed and source trim, ignoring level and fades.
-            var p=new Project{Assets=[Doc.Source(c.Media)],Clips=[c with {Start=0,Track="A1",Link=null,Gain=1,FadeIn=0,FadeOut=0}]};
+            var p=new Project{Fps=Doc.Fps,Assets=[Doc.Source(c.Media)],Clips=[c with {Start=0,Track="A1",Link=null,Gain=1,FadeIn=0,FadeOut=0}]};
             var args=Media.Graph(p,0,c.Length,360,false,true);
             args.AddRange(["-ar","16000","-ac","1","-c:a","pcm_s16le",wav]);
             await Media.Run(args,ct);
@@ -82,8 +82,8 @@ public partial class MainWindow
                 foreach(var piece in result.RootElement.GetProperty("transcription").EnumerateArray())
                 {
                     var offsets=piece.GetProperty("offsets");
-                    int start=Math.Max(last,c.Start+Frames(offsets.GetProperty("from").GetDouble()/1000));
-                    int end=Math.Min(c.End,c.Start+Frames(offsets.GetProperty("to").GetDouble()/1000));
+                    int start=Math.Max(last,c.Start+p.Frames(offsets.GetProperty("from").GetDouble()/1000));
+                    int end=Math.Min(c.End,c.Start+p.Frames(offsets.GetProperty("to").GetDouble()/1000));
                     var text=piece.GetProperty("text").GetString()?.Trim()??"";
                     if(text.Length==0 || end<=start)continue;
                     items.Add(new(start,end,text));last=end;
@@ -102,8 +102,8 @@ public partial class MainWindow
                 }
                 foreach(var line in Encoding.UTF8.GetString(bytes).Split('\n'))
                 {
-                    if(line.StartsWith("lavfi.silence_start="))start=c.Start+Frames(double.Parse(line.Split('=')[1]));
-                    if(line.StartsWith("lavfi.silence_end="))End(c.Start+Frames(double.Parse(line.Split('=')[1])));
+                    if(line.StartsWith("lavfi.silence_start="))start=c.Start+p.Frames(double.Parse(line.Split('=')[1]));
+                    if(line.StartsWith("lavfi.silence_end="))End(c.Start+p.Frames(double.Parse(line.Split('=')[1])));
                 }
                 End(c.End);
             }
@@ -131,7 +131,7 @@ public partial class MainWindow
                     next.RangeEdit([c.Track],"extract",cut.StartFrame,count);
                     removed+=count;
                 }
-                edit.Commit($"Removed {Sec(removed)} seconds of silence on {c.Track}",next);
+                edit.Commit($"Removed {p.Sec(removed)} seconds of silence on {c.Track}",next);
             }
             else Status($"Audio analysis finished  ·  {items.Count} range(s) found");
             speechState="complete";

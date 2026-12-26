@@ -73,7 +73,7 @@ public partial class MainWindow
             boxCanvas.MouseLeftButtonDown+=(_,ev)=>{anchor=ev.GetPosition(boxCanvas);boxCanvas.CaptureMouse();Draw(anchor);};
             boxCanvas.MouseMove+=(_,ev)=>{if(boxCanvas.IsMouseCaptured)Draw(ev.GetPosition(boxCanvas));};
             boxCanvas.MouseLeftButtonUp+=(_,ev)=>{Draw(ev.GetPosition(boxCanvas));boxCanvas.ReleaseMouseCapture();};
-            var info=Label($"Starts at {TC(first)}   ·   Track up to {Math.Min(1800,c.End-first)} frames. Review the result after tracking.");
+            var info=Label($"Starts at {Doc.TC(first)}   ·   Track up to {Math.Min(1800,c.End-first)} frames. Review the result after tracking.");
             DialogContent.Children.Add(info);
             string mode="blur";
             var modes=new List<(string,string)>{("blur","Blur the object"),("label","Follow with a new label")};

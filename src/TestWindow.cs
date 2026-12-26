@@ -31,6 +31,8 @@ public partial class MainWindow
             SourceOpen(Doc.Source(edit.Active!.Media));
             SourceSeek(30);SourceAction("markIn");SourceAction("markOut",70);
             await Task.Delay(550);Capture("source");
+            RatioClick(null,null);Capture("settings");DismissClick(null,null);
+            var oldWidth=Width;Width=1040;await Task.Delay(300);Capture("dual-small");Width=oldWidth;
             TracksClick(this,new RoutedEventArgs());await Task.Delay(150);Capture("tracks");DismissClick(null,null);
             edit.Change("Sequence QA",p=>{p.ManageTrack("add","","video");p.ManageTrack("sync","A1",enabled:true);});
             videoTarget="V3";routing="video";SourceEdit("overwrite",0);SourceClose();

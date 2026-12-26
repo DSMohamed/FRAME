@@ -81,7 +81,7 @@ public partial class MainWindow
             case "clear":ResetWarm();FrameCache.Clear();break;
             case "warm":
                 int start=Int(o,"startFrame")??edit.Head;
-                StartWarm(start,Int(o,"lengthFrames")??Math.Min(60,Doc.Duration-start));break;
+                StartWarm(start,Int(o,"lengthFrames")??Math.Min(2*Doc.Fps,Doc.Duration-start));break;
             case "cancel":StopWarm();break;
             default:throw new ArgumentException("Unknown engine action.");
         }
@@ -107,11 +107,11 @@ public partial class MainWindow
         }));
         var warm=ActionButton(warmStop!=null?"Cancel caching":"Cache next 2 s",()=>{
             if(warmStop!=null)StopWarm();
-            else StartWarm(edit.Head,Math.Min(60,Doc.Duration-edit.Head));
+            else StartWarm(edit.Head,Math.Min(2*Doc.Fps,Doc.Duration-edit.Head));
             DismissClick(null,null);
         });
         var (w,h)=Doc.Dimensions(360);
-        long need=(long)w*h*4*Math.Min(60,Doc.Duration-edit.Head);
+        long need=(long)w*h*4*Math.Min(2*Doc.Fps,Doc.Duration-edit.Head);
         warm.IsEnabled=warmStop!=null||(need>0&&need<=FrameCache.LimitMB*1048576L);
         row.Children.Add(warm);DialogContent.Children.Add(row);
         Submit("Apply settings and clear cache",()=>ConfigureEngine(mode,int.Parse(limit.Text),int.Parse(ahead.Text)));

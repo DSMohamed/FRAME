@@ -126,7 +126,7 @@ public partial class Project
     // Split first so that only the linked fragments inside the edit follow their partners.
     public void RangeEdit(string[] targets,string action,int at,int length)
     {
-        Require(at>=0&&length>0&&length<=2592000&&at<=2592000-length,"Choose a positive range within 24 hours.");
+        Require(at>=0&&length>0&&length<=MaxFrame&&at<=MaxFrame-length,"Choose a positive range within 24 hours.");
         var rows=targets.ToHashSet();
         if(action is "insert" or "extract")rows.UnionWith(SyncLocks);
         void Cut(int f){

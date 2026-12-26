@@ -49,7 +49,7 @@ sealed class Decoder(Project project,int start,bool video,int bytesPerFrame,Canc
             if(current==null&&queue.Count==0)return 0;
             current??=Open();
         }
-        if(next==null&&queue.Count>0&&current.Left<=bytesPerFrame*30L)next=Open();
+        if(next==null&&queue.Count>0&&current.Left<=(long)bytesPerFrame*project.Fps)next=Open();
         int n=(int)Math.Min(buffer.Length,current.Left);
         try{await current.Data.ReadExactlyAsync(buffer.AsMemory(0,n),ct);}
         catch(EndOfStreamException)
@@ -159,7 +159,7 @@ public class Playback
                 ct.ThrowIfCancellationRequested();
                 if(!muted && p.Clips.Any(c=>c.End>start && !c.VideoOnly && c.Media!=null && p.Source(c.Media).Audio && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain")) && !p.Muted.Contains(c.Track)))
                 {
-                    sound=new Decoder(p,start,false,6400,ct);
+                    sound=new Decoder(p,start,false,4*p.SamplesPerFrame,ct);
                     var buf=new BufferedWaveProvider(new WaveFormat(48000,16,2)){BufferDuration=TimeSpan.FromSeconds(2)};
                     pump=Task.Run(async ()=>{
                         var bytes=new byte[9600];
@@ -205,20 +205,20 @@ public class Playback
                     }
                     ct.ThrowIfCancellationRequested();
                     if(player!=null && pump?.IsFaulted==true)await pump;
-                    double target=i/30d;
+                    double target=i/(double)p.Fps;
                     double delta=target-Time();
                     if(delta>.001)await Task.Delay(TimeSpan.FromSeconds(delta),ct);
                     ct.ThrowIfCancellationRequested();
                     double now=watch.Elapsed.TotalMilliseconds;
-                    if(now/1000+skew-target>1/30d)late++;
-                    if(delta<-.067&&i!=count-1&&i%6!=0){skipped++;continue;}
+                    if(now/1000+skew-target>1/(double)p.Fps)late++;
+                    if(delta< -2d/p.Fps&&i!=count-1&&i%6!=0){skipped++;continue;}
                     surface.WritePixels(new Int32Rect(0,0,w,h),pixels,4*w,0);
                     if(presented==0)startupMs=request.Elapsed.TotalMilliseconds;
                     else maxGapMs=Math.Max(maxGapMs,now-last);
                     last=now;presented++;
                     FrameReady?.Invoke(surface,start+i);
                 }
-                double tail=count/30d-Time();
+                double tail=count/(double)p.Fps-Time();
                 if(tail>.001)await Task.Delay(TimeSpan.FromSeconds(Math.Min(.25,tail)),ct);
             }
 

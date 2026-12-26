@@ -81,11 +81,11 @@ public static class Media
     {
         file=Local(file);
         Project.CheckPath(file);
-        var bytes=await Run(["-v","error","-protocol_whitelist","file","-show_entries","format=duration:stream=codec_type,width,height,duration:stream_disposition=attached_pic:stream_tags=rotate:stream_side_data=rotation","-of","json",file],ct,"ffprobe");
+        var bytes=await Run(["-v","error","-protocol_whitelist","file","-show_entries","format=duration:stream=codec_type,width,height,avg_frame_rate,duration:stream_disposition=attached_pic:stream_tags=rotate:stream_side_data=rotation","-of","json",file],ct,"ffprobe");
         using var json=JsonDocument.Parse(bytes);
         int w=0,h=0;
         bool audio=false;
-        double d=0;
+        double d=0,rate=0;
         static double Duration(JsonElement el)=>el.TryGetProperty("duration",out var dur)&&double.TryParse(dur.ToString(), CultureInfo.InvariantCulture,out var sec) ? sec:0;
         foreach(var stream in json.RootElement.GetProperty("streams").EnumerateArray())
         {
@@ -93,6 +93,9 @@ public static class Media
             if(type=="audio")audio=true;
             if(type=="video" && w==0 && stream.GetProperty("disposition").GetProperty("attached_pic").GetInt32()==0)
             {
+                if(stream.TryGetProperty("avg_frame_rate",out var avg) && avg.GetString()?.Split('/') is [var n,var den]
+                    && int.TryParse(n,out int top) && int.TryParse(den,out int bottom) && top>0 && bottom>0)
+                    rate=(double)top/bottom;
                 w=stream.GetProperty("width").GetInt32();h=stream.GetProperty("height").GetInt32();
                 if(stream.TryGetProperty("side_data_list",out var list) && list.EnumerateArray().Any(x=>x.TryGetProperty("rotation",out var r) && Math.Abs(r.GetInt32())%180==90)) (w,h)=(h,w);
             }
@@ -102,7 +105,7 @@ public static class Media
         Require(audio||w>0, "No video or audio in this file.");
         var kind=w==0?"audio":ImageFile(file)?"image":"video";
         Require(kind=="image" || d>0, "Could not read the media duration.");
-        return new Asset{Path=file, Kind=kind, Width=w, Height=h, Audio=audio, Duration=kind=="image"?0:d};
+        return new Asset{Path=file, Kind=kind, SourceFps=kind=="video"?rate:0, Width=w, Height=h, Audio=audio, Duration=kind=="image"?0:d};
     }
     public static BitmapSource Bitmap(byte[] bytes)
     {
@@ -169,9 +172,11 @@ public static class Media
         var (w,h)=doc.Dimensions(height);
         var args=new List<string>{"-hide_banner","-v","error","-nostdin","-filter_complex_threads","3"};
         var filters=new List<string>();
-        string duration=Sec(count);
-        if(video)filters.Add($"color=c=black:s={w}x{h}:r=30,trim=end_frame={count},format=yuv420p[v0]");
-        if(audio)filters.Add($"anullsrc=r=48000:cl=stereo,atrim=end_sample={count*1600L}[a0]");
+        int fps=doc.Fps;
+        long samples=doc.SamplesPerFrame;
+        string duration=doc.Sec(count);
+        if(video)filters.Add($"color=c=black:s={w}x{h}:r={fps},trim=end_frame={count},format=yuv420p[v0]");
+        if(audio)filters.Add($"anullsrc=r=48000:cl=stereo,atrim=end_sample={count*samples}[a0]");
         int input=0,v=0,a=0;
         foreach(var c in doc.Clips.Where(x=>x.Start<first+count && x.End>first && !doc.Muted.Contains(x.Track))
             .OrderByDescending(x=>Array.IndexOf(doc.Tracks,x.Track)).ThenBy(x=>x.Start))
@@ -188,16 +193,16 @@ public static class Media
             args.AddRange(["-threads","2","-protocol_whitelist","file"]);
             int preroll=0;
             if(!still) {
-                var seek=c.In+offset*c.Speed/30;
+                var seek=c.In+offset*c.Speed/fps;
                 // The last stretched frame may lie past the final source timestamp.
                 // Decode some preceding frames so fps/tpad can hold it through EOF.
                 if(visual && seek>0 && (offset>0 || seek+.5>=source!.Duration))
                 {
-                    preroll=Math.Min((int)Math.Floor(seek*30/c.Speed+.00001),(int)Math.Ceiling(6/c.Speed));
-                    seek=Math.Max(0,seek-preroll*c.Speed/30);
+                    preroll=Math.Min((int)Math.Floor(seek*fps/c.Speed+.00001),(int)Math.Ceiling(6/c.Speed));
+                    seek=Math.Max(0,seek-preroll*c.Speed/fps);
                 }
                 if(seek>0)args.AddRange(["-ss",Num(seek)]);
-                args.AddRange(["-t",Num((preroll+len)*c.Speed/30+.2)]);
+                args.AddRange(["-t",Num((preroll+len)*c.Speed/fps+.2)]);
             }
             args.AddRange(["-i",path]);
             int fi=Math.Min(c.Length,c.FadeIn),fo=Math.Min(c.Length,c.FadeOut);
@@ -206,14 +211,14 @@ public static class Media
                 int boxW=Math.Max(2,(int)Math.Round(w*c.Zoom/2)*2),boxH=Math.Max(2,(int)Math.Round(h*c.Zoom/2)*2);
                 string chain=$"[{input}:V:0]setpts=(PTS-STARTPTS)/{Num(c.Speed)},";
                 chain+=$"scale={boxW}:{boxH}:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1:flags=bicubic,setsar=1,";
-                if(!still)chain+="fps=30:start_time=0:round=near,";
-                else chain+="settb=1/30,setpts=N,fps=30,";
-                chain+=$"tpad=stop_mode=clone:stop_duration={Num((preroll+len)/30.0+.2)},trim=start_frame={preroll}:end_frame={preroll+len},settb=1/30,setpts=N+{offset},";
+                if(!still)chain+=$"fps={fps}:start_time=0:round=near,";
+                else chain+=$"settb=1/{fps},setpts=N,fps={fps},";
+                chain+=$"tpad=stop_mode=clone:stop_duration={Num((preroll+len)/(double)fps+.2)},trim=start_frame={preroll}:end_frame={preroll+len},settb=1/{fps},setpts=N+{offset},";
                 if(c.Saturation!=1||c.Brightness!=0)chain+=$"eq=brightness={Num(c.Brightness)}:saturation={Num(c.Saturation)},";
                 chain+="format=yuva420p,";
                 if(c.Opacity!=1)chain+=$"colorchannelmixer=aa={Num(c.Opacity)},";
-                if(fi>0)chain+=$"fade=t=in:st=0:d={Sec(fi)}:alpha=1,";
-                if(fo>0)chain+=$"fade=t=out:st={Sec(c.Length-fo)}:d={Sec(fo)}:alpha=1,";
+                if(fi>0)chain+=$"fade=t=in:st=0:d={doc.Sec(fi)}:alpha=1,";
+                if(fo>0)chain+=$"fade=t=out:st={doc.Sec(c.Length-fo)}:d={doc.Sec(fo)}:alpha=1,";
                 chain+=$"setpts=N+{start}[layer{v}]";
                 filters.Add(chain);
                 int dx=(int)Math.Round(c.X*w/2),dy=(int)Math.Round(c.Y*h/2);
@@ -223,14 +228,14 @@ public static class Media
             if(sound)
             {
                 string chain=$"[{input}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,";
-                if(preroll>0)chain+=$"atrim=start_sample={(int)Math.Round(preroll*c.Speed*1600)},asetpts=PTS-STARTPTS,";
+                if(preroll>0)chain+=$"atrim=start_sample={(int)Math.Round(preroll*c.Speed*samples)},asetpts=PTS-STARTPTS,";
                 if(c.Speed<.5)chain+=$"atempo=0.5,atempo={Num(c.Speed*2)},";
                 else if(c.Speed>2)chain+=$"atempo=2,atempo={Num(c.Speed/2)},";
                 else if(c.Speed!=1)chain+=$"atempo={Num(c.Speed)},";
-                chain+=$"atrim=end_sample={len*1600L},{Motion.Volume(c,offset)},asetpts=PTS-STARTPTS+{Sec(offset)}/TB,";
-                if(fi>0)chain+=$"afade=t=in:st=0:d={Sec(fi)},";
-                if(fo>0)chain+=$"afade=t=out:st={Sec(c.Length-fo)}:d={Sec(fo)},";
-                chain+=$"asetpts=PTS-STARTPTS,adelay=delays={start*1600L}S:all=1[a{++a}]";
+                chain+=$"atrim=end_sample={len*samples},{Motion.Volume(c,offset,fps)},asetpts=PTS-STARTPTS+{doc.Sec(offset)}/TB,";
+                if(fi>0)chain+=$"afade=t=in:st=0:d={doc.Sec(fi)},";
+                if(fo>0)chain+=$"afade=t=out:st={doc.Sec(c.Length-fo)}:d={doc.Sec(fo)},";
+                chain+=$"asetpts=PTS-STARTPTS,adelay=delays={start*samples}S:all=1[a{++a}]";
                 filters.Add(chain);
             }
             input++;
@@ -238,7 +243,7 @@ public static class Media
         if(audio)
         {
             var inputs=string.Concat(Enumerable.Range(0,a+1).Select(i=>$"[a{i}]"));
-            filters.Add($"{inputs}amix=inputs={a+1}:duration=first:normalize=0,alimiter=limit=0.97:level=0:latency=1,atrim=end_sample={count*1600L}[mix]");
+            filters.Add($"{inputs}amix=inputs={a+1}:duration=first:normalize=0,alimiter=limit=0.97:level=0:latency=1,atrim=end_sample={count*samples}[mix]");
         }
         string graph=string.Join(";",filters);
         args.AddRange(["-filter_complex",graph]);
@@ -312,9 +317,9 @@ public static class Media
                 {
                     var name=$"part{first}.mov";
                     var file=Path.Combine(dir,name);
-                    list.Append($"file {name}\nduration {Sec(count)}\n");
+                    list.Append($"file {name}\nduration {p.Sec(count)}\n");
                     created.Add(file);
-                    args.AddRange(["-bf","0","-video_track_timescale","90000","-c:a","pcm_s16le",file]);
+                    args.AddRange(["-bf","0","-video_track_timescale","120000","-c:a","pcm_s16le",file]);
                 }
                 else args.AddRange(["-c:a","aac","-b:a","192k","-movflags","+faststart",tmp]);
                 void Update(string line){
