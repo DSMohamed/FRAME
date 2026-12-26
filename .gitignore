@@ -1,0 +1,11 @@
+tools/
+work/
+outputs/
+src/obj/
+src/bin/
+*.user
+Studio/
+*.userprefs
+.env*
+*.log
+__pycache__/

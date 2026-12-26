@@ -1,0 +1,47 @@
+#if DEBUG
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+namespace Frame;
+public partial class MainWindow
+{
+    async Task TestWindow()
+    {
+        string root=Path.Combine(Storage.Root,"tests");
+        Directory.CreateDirectory(root);
+        void Log(string s)=>File.AppendAllText(Path.Combine(root,"report.txt"),s+"\n");
+        void Capture(string name)
+        {
+            Shell.UpdateLayout();
+            var image=new RenderTargetBitmap((int)Shell.ActualWidth,(int)Shell.ActualHeight,96,96,PixelFormats.Pbgra32);
+            image.Render(Shell);
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));
+            using var f=File.Create(Path.Combine(root,name+".png"));encoder.Save(f);
+        }
+        try
+        {
+            Log("Process "+Environment.ProcessId);
+            OpenDemo();
+            await Task.Delay(1800);
+            Capture("window");
+            Log("Initial: "+Notice.Text);
+            Play();await Task.Delay(2300);
+            Log("Playback frame "+edit.Head+" "+Notice.Text);
+            Pause(); Seek(35);await Task.Delay(450);
+            CutClick(null,null);Log("Split: "+Doc.Clips.Count+" "+Notice.Text);
+            UndoClick(null,null);
+            Select(Doc.Clips.First(c=>c.IsTitle).Id);
+            await Task.Delay(800);
+            Capture("type");
+            Width=1100;Height=704;
+            await Task.Delay(350);
+            Capture("small");
+            ExportClick(null,null);
+            await Task.Delay(300);Capture("export");
+            Log("Done");
+        }
+        catch(Exception ex){Log(ex.ToString());}
+        finally{closing=true;playback.Stop();lifetime.Cancel();File.Delete(Storage.Recovery);Close();}
+    }
+}
+#endif
