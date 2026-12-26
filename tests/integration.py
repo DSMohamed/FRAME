@@ -1,11 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
 """Run on an isolated test copy of FRAME under work/. Uses only the Python standard library."""
 import base64, json, os, pathlib, subprocess as sp, sys, time, uuid, math
 from array import array
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "debug")).resolve()
+APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "debug06")).resolve()
 assert APP.parent == ROOT / "work"
-ff = APP / "MediaTools" / "ffmpeg.exe"
-probe = APP / "MediaTools" / "ffprobe.exe"
+from media_tools import ff, probe
 testname = "Test-" + uuid.uuid4().hex[:7]
 out = ROOT / "work" / testname
 out.mkdir()

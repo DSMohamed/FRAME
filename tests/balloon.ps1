@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 # Build an original moving target over the existing example for the tracker demo.
 param([string]$Root=(Split-Path $PSScriptRoot -Parent))
 $ErrorActionPreference="Stop"
@@ -46,5 +47,5 @@ $g.Dispose()
 $bmp.Save("$Root\work\airship.png",[Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 New-Item -ItemType Directory -Force "$Root\showcase" | Out-Null
-& "$Root\tools\ffmpeg-9.0.2-essentials_build\bin\ffmpeg.exe" -nostdin -v error -i "$Root\work\debug\Example\02 · Still water.mp4" -i "$Root\work\airship.png" -filter_complex '[1:v]scale=106:140:flags=lanczos[balloon];[0:v][balloon]overlay=x=684+2.4*n:y=166-0.95*n+9*sin(n*0.07):eval=frame:eof_action=repeat[out]' -map '[out]' -frames:v 120 -pix_fmt yuv420p -c:v libx264 -crf 16 -preset fast -y "$Root\showcase\Aerostat.mp4"
+& "$env:LOCALAPPDATA\FRAME\FFmpeg\9.0.2-essentials\ffmpeg.exe" -nostdin -v error -i "$Root\work\debug06\Example\02 · Still water.mp4" -i "$Root\work\airship.png" -filter_complex '[1:v]scale=106:140:flags=lanczos[balloon];[0:v][balloon]overlay=x=684+2.4*n:y=166-0.95*n+9*sin(n*0.07):eval=frame:eof_action=repeat[out]' -map '[out]' -frames:v 120 -pix_fmt yuv420p -c:v libx264 -crf 16 -preset fast -y "$Root\showcase\Aerostat.mp4"
 if($LASTEXITCODE){throw 'Unable to prepare demonstration media.'}

@@ -1,3 +1,5 @@
 # FRAME maintenance
 
 For every future change, update documentation and tests together with code. Log fixed errors and open limitations in CHANGELOG.md, sanitize examples and review the staged diff. Keep private projects, credentials, dependencies and builds out of Git. Commit each verified change under the configured repository identity and push to DSMohamed/FRAME when authorized. For each version bump, update the executable and MCP versions, build and test an isolated copy, create a matching annotated version tag and publish release notes. Verify the remote ref and report any failed step.
+
+Starting at v0.6.0, mark new FRAME source files with SPDX-License-Identifier MPL-2.0. Preserve legacy MIT tags and third-party notices. Update the version-specific source links in LICENSING.md alongside each release. Keep FFmpeg and ffprobe external. Check the Windows build with Test-Distribution.ps1 and tests/licensing.py. Publish source-only releases unless a separate binary distribution review and authorization cover the specific package.

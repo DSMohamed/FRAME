@@ -1,6 +1,16 @@
-# FRAME • Video Studio 0.5
+# FRAME • Video Studio 0.6
 
-[Release history](CHANGELOG.md) · [Feature comparison](COMPARISON.md) · [MIT license](LICENSE)
+[Release history](CHANGELOG.md) · [Feature comparison](COMPARISON.md) · [MPL 2.0](LICENSE) · [Licensing and dependencies](LICENSING.md)
+
+## v0.6 installation and licensing
+
+Original FRAME code is licensed under Mozilla Public License 2.0 starting with v0.6.0. Releases through v0.5.0 retain their MIT terms. See [LICENSING.md](LICENSING.md) for the source link, legacy notices, examples, third-party terms and distribution process.
+
+GitHub releases contain source. Build on Windows x64 with Visual Studio C++ tools, the Windows SDK and PowerShell. Run `./bootstrap.ps1` in a fresh checkout to prepare dependencies, install FFmpeg in your Windows profile and build the editor. The executable is under `outputs/v0.6`. Your projects can still use schema 4. Keep backups before editing older projects.
+
+FFmpeg and ffprobe run as external tools. For an existing v0.6 build copied to a new Windows account, run `./Install-FFmpeg.ps1` from its folder once. Use `./Install-FFmpeg.ps1 -VerifyOnly` to check files and vendor notices offline. Neither FRAME nor its MCP server downloads media tools on launch. Older application folders and their bundled tools remain independent.
+
+In the desktop app, press **F1** and select **Licenses and source**. MCP clients can call `frame_licenses` even before the desktop app opens.
 
 ## Playback engine
 
@@ -23,7 +33,7 @@ Open **Engine** in the bottom bar. Automatic uses the native C++ Direct3D 11 com
 
 Open **Edit** on the timeline toolbar or press **Ctrl+J**. Pick a tool from the top menu. Offsets are signed frame counts. Roll changes the shared cut, slide moves the middle clip and adjusts both neighbors, slip changes only the source in-point, and ripple changes the selected clip’s end and shifts later clips on its track. Stretch preserves source duration by changing speed. Insert makes room, overwrite replaces the destination range, lift leaves a gap and extract closes it. The target, its linked clips and any applicable sync locks determine which tracks change. Existing media bounds and overlap checks apply.
 
-**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. Version 0.5 reads schemas 1–4 and saves schema 4. Versions before 0.4 cannot open a schema 4 save.
+**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. Version 0.6 reads schemas 1–4 and saves schema 4. Versions before 0.4 cannot open a schema 4 save.
 
 MCP exposes these edits through **frame_precision**. Use frame_status to read project.markers, frame_transport to seek and frame_history to undo. All v0.2 tools remain available.
 
@@ -92,10 +102,10 @@ Click the eye or audio symbol beside a track to disable that track for both play
 
 The stdio server is built into the executable. It connects to the desktop app via a Windows named pipe for the current account. It does not start a web server. The server can read local media that a client requests, return frames and transcripts, modify the open timeline and create files. Use it with trusted clients. Speech processing and rendering are local. When using an AI client, any preview images, paths or transcript text requested by that client can be sent to the client's model.
 
-For this installation the executable is `E:\FRAME\outputs\v0.5\FRAME.exe`. If registering it on another machine, change the path as needed.
+For this installation the executable is `E:\FRAME\outputs\v0.6\FRAME.exe`. If registering it on another machine, change the path as needed.
 
 ```powershell
-codex mcp add frame -- "E:\FRAME\outputs\v0.5\FRAME.exe" --mcp
+codex mcp add frame -- "E:\FRAME\outputs\v0.6\FRAME.exe" --mcp
 codex mcp get frame
 ```
 
@@ -105,6 +115,7 @@ Try asking Codex to “Use FRAME to inspect my current timeline. Show me frames 
 
 | Tool | Purpose |
 | --- | --- |
+| frame_licenses | Report the project license, source link and external FFmpeg setup before launch |
 | frame_launch | Open or focus the editor |
 | frame_status | Get project, revision, media, clips, selection, playhead and export state |
 | frame_project | Create, open, save a new copy or open the example |
@@ -188,17 +199,18 @@ MCP saves and exports use new names under **Studio/Projects** and **Studio/Expor
 Building the renderer requires Visual Studio C++ x64 build tools and a Windows SDK with FXC. Source and scripts live in the project root. From the project root, run `./build.ps1` for the debug build and `./build.ps1 -Publish` to refresh the portable release with the editor and MCP server closed. The local SDK is in tools/dotnet. On a clean checkout, `./bootstrap.ps1` downloads pinned dependencies, restores NuGet packages and generates the sample media. Use a fresh disposable test folder under work. The tests drive the desktop over stdio and save test projects and renders. Keep them separate from your editing session.
 
 ```powershell
-Copy-Item outputs/v0.5 work/qa05 -Recurse
-python tests/engine.py qa05
-python tests/sequence.py qa05
-python tests/precision.py qa05
-python tests/integration.py qa05
-python tests/motion.py qa05
+Copy-Item outputs/v0.6 work/qa06 -Recurse
+python tests/licensing.py qa06
+python tests/engine.py qa06
+python tests/sequence.py qa06
+python tests/precision.py qa06
+python tests/integration.py qa06
+python tests/motion.py qa06
 ```
 
-Use `python tests/benchmark.py qa05` for the Adrift preview and NVENC export benchmark on compatible NVIDIA hardware. The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
+Use `python tests/benchmark.py qa06` for the Adrift preview and NVENC export benchmark on compatible NVIDIA hardware. The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
 
 ## Components
 
-The Windows runtime, FFmpeg and whisper.cpp notices are in MediaTools. Media processing uses Gyan FFmpeg Essentials 9.0.2 as separate command-line programs. Speech uses ggml-org/whisper.cpp build b5907 and the multilingual ggml-base.bin model from ggerganov/whisper.cpp. Audio playback uses NAudio.Core and NAudio.WinMM 2.2.1. OpenCvSharp and OpenCV are included under Apache 2.0. See the included notices. Original FRAME code is MIT licensed. Dependencies retain their own licenses. Local builds are unsigned.
+The Windows build includes FRAME, its native renderer, the .NET runtime, OpenCvSharp, NAudio and local speech tools. The external FFmpeg package keeps its own license and build notes in the user profile. See [licensing and distribution](LICENSING.md) for the full inventory and installation checks. Local builds are unsigned.
 

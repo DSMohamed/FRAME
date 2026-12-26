@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 using System.IO.Pipes;
 using System.Text;
 using static Frame.Format;
@@ -107,6 +108,7 @@ public static class Mcp
             Tool("frame_motion_info","List supported effect and keyframe properties, ranges, easing curves, presets and transitions. With clipId, inspect curves and evaluated values at a clip-local frame.",Obj(new{clipId,frame}),true),
             Tool("frame_motion","Apply one undoable batch. key sets property/frame/value with outgoing ease and optional Bézier x1,y1,x2,y2. moveKey needs toFrame. removeKey removes one. clearKeys omits property for all. effect sets a static property/value, overridden by keys. clearEffect resets it and its keys. preset sets a base look. transition sets the incoming style, lengthFrames (1–300) and ease. none removes it. Positions and times are relative to the clip.",Obj(new{operations=new{type="array",items=motionOp,minItems=1,maxItems=1000},revision=rev},"operations")),
             Tool("frame_track","Track a region of a video. reference returns the isolated clip PNG at timeline startFrame. start takes clipId, box in normalized canvas coordinates, optional timeline startFrame and lengthFrames (2–1800). Modes analyze, blur, label or follow. follow replaces X/Y keys in the range on targetClipId (T or video). Poll status or cancel. apply reuses an analyze result on the same revision. Check partial results for target loss.",Obj(new{action=Choices("reference","start","status","apply","cancel"),mode=Choices("analyze","blur","label","follow"),clipId,box,startFrame,lengthFrames,targetClipId=clipId,text=Field("string","New label text."),dx=Field("number","Label offset in half-widths."),dy=Field("number","Label offset in half-heights."),strength=Field("number","Blur strength 1–80."),includePoints=Field("boolean","Request full tracked path on status."),revision=rev},"action")),
+            Tool("frame_licenses","Read the FRAME license, release source URL, and external FFmpeg installation status without launching the editor. Installed means both executables exist. Run the installer with -VerifyOnly to check integrity.",Obj(new{}),true),
             Tool("frame_launch","Start the local FRAME desktop editor or focus its window.",Obj(new{})),
             Tool("frame_status","Read the live project, media, track settings, clips, playhead, revision and export status. Start and length are frames at 30 fps. In is seconds.",Obj(new{}),true),
             Tool("frame_project","Create, open or save a .frame project. Save writes a new file under Studio/Projects. New/open require no unsaved changes. Use showcase for Adrift or example for Afterglow.",Obj(new{action=Choices("new","open","save","example","showcase"),name,path=Field("string","Absolute local .frame path."),ratio,revision=rev},"action")),
@@ -125,6 +127,8 @@ public static class Mcp
         try
         {
             var tool=request.GetProperty("name").GetString();
+            if(tool=="frame_licenses")return Text(Licensing.Report());
+            if(tool=="frame_launch"&&!Licensing.Installed)return Error(Licensing.Setup);
             var msg=JsonSerializer.Serialize(request,Json);
             if(tool=="frame_launch")
             {
@@ -158,7 +162,7 @@ public static class Mcp
                     case "initialize":
                         string? requested=msg.GetProperty("params").GetProperty("protocolVersion").GetString();
                         result=new{protocolVersion=requested is "2024-11-05" or "2025-03-26" or "2025-06-18" or "2025-11-25"?requested:"2025-11-25",
-                            capabilities=new{tools=new{listChanged=false}},serverInfo=new{name="frame",version="0.5.0"},
+                            capabilities=new{tools=new{listChanged=false}},serverInfo=new{name="frame",version=Licensing.Version},
                             instructions="Use frame_launch, then frame_status. Check revision before editing. frame_source uses inclusive source marks. Read project.tracks and syncLocks before ripple edits. At 30 fps, frame_motion keyframes are clip-local, frame_track uses timeline time. Inspect frame_motion_info for ranges and frame_preview for results."};break;
                     case "ping":result=new{};break;
                     case "tools/list":result=new{tools=Catalog()};break;

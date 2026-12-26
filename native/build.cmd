@@ -1,3 +1,4 @@
+@rem SPDX-License-Identifier: MPL-2.0
 @echo off
 setlocal
 call "%~1" >nul

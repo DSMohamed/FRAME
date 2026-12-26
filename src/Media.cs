@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 using System.Text;
 using System.Windows;
 using System.Windows.Media;
@@ -28,7 +29,11 @@ public static class Media
     public static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
         {".mp4",".mov",".mkv",".webm",".avi",".m4v",".mpeg",".mpg",".mts",".m2ts",".wav",".flac",".mp3",".ogg",".m4a",".aac",".opus",".png",".jpg",".jpeg",".bmp",".webp"};
     public static bool ImageFile(string file) => Path.GetExtension(file).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".webp";
-    public static string Tool(string name)=>Path.Combine(AppContext.BaseDirectory,"MediaTools",name+".exe");
+    public static string Tool(string name)=>name switch {
+        "ffmpeg" or "ffprobe"=>Path.Combine(Licensing.FFmpegRoot,name+".exe"),
+        "whisper-cli"=>Path.Combine(AppContext.BaseDirectory,"MediaTools","whisper-cli.exe"),
+        _=>throw new ArgumentException("Unknown media tool.")
+    };
     public static Process Start(List<string> args,string name="ffmpeg",bool stdin=false)
     {
         var psi = new ProcessStartInfo(Tool(name)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,

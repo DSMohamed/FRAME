@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 using System.Windows;
 namespace Frame;
 
@@ -19,6 +20,12 @@ public static class Program
             {
                 Bridge.Send("{\"name\":\"focus\"}").GetAwaiter().GetResult();
                 return 0;
+            }
+            // Exit before creating a window. Its close handler clears recovery.
+            if(!Licensing.Installed)
+            {
+                MessageBox.Show(Licensing.Setup,"Missing media tools");
+                return 1;
             }
             var app=new Application();
             app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("Theme.xaml",UriKind.Relative)});

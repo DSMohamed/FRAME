@@ -2,6 +2,22 @@
 
 The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-edit history did not exist before Git initialization. Historical Windows builds were tested locally. The public tags contain source, not packaged installers.
 
+## v0.6.0 • Licensing and external media tools
+
+- FRAME source now uses [Mozilla Public License 2.0](https://github.com/DSMohamed/FRAME/blob/v0.6.0/LICENSE). Source headers and package metadata identify MPL-2.0. Versions v0.1.0 through v0.5.0 keep their MIT terms. Existing sample media, example projects and icon retain the original MIT notice.
+- [Read the licensing guide](https://github.com/DSMohamed/FRAME/blob/v0.6.0/LICENSING.md) for source availability, third-party terms and redistribution boundaries. The desktop view under **F1 → Licenses and source** and the read-only `frame_licenses` MCP tool show the matching source location. MCP now exposes 20 tools. Projects remain on schema 4.
+- Windows setup installs Gyan FFmpeg Essentials 9.0.2 and ffprobe separately in the current user profile. The installer verifies the ZIP, executables, GPL text and build notes using SHA-256. The local build no longer copies these GPL tools into FRAME. Use `./bootstrap.ps1` for a fresh checkout or `./Install-FFmpeg.ps1` for an existing v0.6 build on a new account. Use `-VerifyOnly` for offline verification.
+
+### Fixes and checks
+
+- Replaced the old length-only tool copy check. The package guard rejects known FFmpeg binary and archive names. Missing dependencies now produce setup instructions before the window opens, avoiding the recovery cleanup path. License reporting works without opening the editor.
+- Added licensing tests for source notices, historical MIT text, installer verification, rejection of a bad ZIP, simulated accidental bundling, upstream GPL flags and MCP metadata. Rechecked the desktop license dialog and the isolated Windows build with the editing, engine, integration and motion suites.
+
+### Limits
+
+- This is a source-only release. FFmpeg and ffprobe remain external GPL programs. Previous local output directories still have their old copies. Do not redistribute those folders as v0.6. A future binary release or mirrored FFmpeg package needs its own review of the exact distribution and applicable source obligations.
+- The installer targets Windows x64 and a pinned vendor build. First-time setup requires network access or the exact verified ZIP. Cache, renderer and timeline behavior otherwise follow v0.5.
+
 ## v0.5.0 • Rendering and playback
 
 - Added a C++17 Direct3D 11 renderer and HLSL compute shader for motion transforms, color adjustments, transitions and layer blending. The same compositor serves playback, previews and exports. Hardware detection and CPU fallback are built in.

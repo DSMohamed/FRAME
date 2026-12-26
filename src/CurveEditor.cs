@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Input;

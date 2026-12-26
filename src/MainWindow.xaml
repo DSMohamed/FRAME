@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
 <Window x:Class="Frame.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:f="clr-namespace:Frame"
         Title="FRAME" Width="1560" Height="970" MinWidth="1030" MinHeight="660" WindowStyle="None" WindowStartupLocation="CenterScreen"
@@ -18,7 +19,7 @@
           </Canvas>
         </Viewbox>
         <TextBlock Text="FRAME" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-        <TextBlock Text="0.5" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
+        <TextBlock Text="0.6" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
         <Border Style="{StaticResource Separator}" Margin="19,0,12,0"/>
         <Button ToolTip="New project  ·  Ctrl+N" Click="NewClick"><f:Icon Kind="new"/></Button>
         <Button ToolTip="Open project  ·  Ctrl+O" Click="OpenClick"><f:Icon Kind="open"/></Button>

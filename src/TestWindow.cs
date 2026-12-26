@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #if DEBUG
 using System.Windows;
 using System.Windows.Media;
@@ -24,6 +25,7 @@ public partial class MainWindow
             OpenDemo();
             await Task.Delay(1800);
             Capture("window");
+            LicenseDialog();Capture("licenses");DismissClick(null,null);
             EngineClick(null,null);Capture("engine");DismissClick(null,null);
             Log("Initial: "+Notice.Text);
             SourceOpen(Doc.Source(edit.Active!.Media));

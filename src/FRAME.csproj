@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -14,7 +15,11 @@
     <ApplicationIcon>FRAME.ico</ApplicationIcon>
     <AssemblyName>FRAME</AssemblyName>
     <RootNamespace>Frame</RootNamespace>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
+    <Authors>DSMohamed</Authors>
+    <Copyright>Copyright (c) 2026 DSMohamed</Copyright>
+    <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/DSMohamed/FRAME</RepositoryUrl>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Product>FRAME Video Studio</Product>
   </PropertyGroup>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -70,11 +71,6 @@ public partial class MainWindow : Window
     void LoadedEditor(object sender,RoutedEventArgs e)
     {
         Loaded-=LoadedEditor;
-        if(!File.Exists(Media.Tool("ffmpeg"))||!File.Exists(Media.Tool("ffprobe")))
-        {
-            MessageBox.Show(this,"Place FRAME.exe next to its MediaTools folder before launching.","Missing media tools");
-            Close();return;
-        }
         string? requested=command.FirstOrDefault(s=>s.EndsWith(".frame",StringComparison.OrdinalIgnoreCase));
         try
         {

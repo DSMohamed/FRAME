@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -247,6 +248,7 @@ public partial class MainWindow
         DialogContent.Children.Add(new TextBlock{Text="Ctrl+N / O / S     New / Open / Save\nCtrl+Shift+S       Save a copy\nCtrl+I / E         Import / Export\nCtrl+Z / Y         Undo / Redo\nSpace              Play or pause\n← / →              Step one frame\nShift+← / →        Step one second\nHome / End         Jump to start / end\nS / T              Split / Add title\nDel / Shift+Del    Delete / Ripple on track\nCtrl+D             Duplicate\nF / M              Fullscreen / Mute preview\nN / Alt+drag       Snap / Ignore snapping\nCtrl+wheel / \\     Zoom / Fit timeline",
             FontFamily=new FontFamily("Consolas"),FontSize=14,LineHeight=21,Margin=new Thickness(0,0,0,14)});
         DialogContent.Children.Add(Label("Double-click media for Source. Mark I/O, then comma to insert or period to overwrite. Esc returns to Program. Click + to append or drag onto a track. Tracks manages rows. Click Sync to include a row in ripple edits. Drag clip edges to trim. Click a track icon to hide and silence it. Project files reference your original media."));
+        DialogContent.Children.Add(ActionButton("Licenses and source",LicenseDialog));
         if(File.Exists(Storage.Showcase))DialogContent.Children.Add(ActionButton("Adrift   ·   motion and tracking",()=>{DismissClick(null,null);if(CanReplace())OpenShowcase();}));
         DialogContent.Children.Add(ActionButton("Afterglow   ·   basic timeline",()=>{DismissClick(null,null);if(CanReplace())OpenDemo();}));
         DialogContent.Children.Add(ActionButton("Done",()=>DismissClick(null,null),true));

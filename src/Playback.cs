@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 using System.Windows;
 using System.Threading.Channels;
 using System.Runtime.CompilerServices;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #define NOMINMAX
 #include <windows.h>
 #include <d3d11.h>

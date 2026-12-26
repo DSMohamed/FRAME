@@ -32,13 +32,13 @@ Use `frame_engine` with action `status` or inspect `frame_status.engine`. Config
 
 ## Building and testing
 
-Use the root build script with the MSVC x64 toolchain and Windows SDK installed. The build compiles `native/composite.hlsl` with FXC, embeds the shader bytecode into a C++17 DLL and places it next to FRAME.exe. Generated objects and headers stay in work/native05. See [README](README.md) for build commands, MCP arguments and the isolated test procedure.
+Install the external media tools with `./Install-FFmpeg.ps1` or use the full `./bootstrap.ps1` setup. Use the root build script with the MSVC x64 toolchain and Windows SDK installed. The build compiles `native/composite.hlsl` with FXC, embeds the shader bytecode into a C++17 DLL and places it next to FRAME.exe. Generated objects and headers stay in work/native06. See [README](README.md) for build commands, MCP arguments and the isolated test procedure.
 
 The engine test exercises CPU and GPU routes, six preview comparisons, repeat hits, asset caching, edit and undo isolation, eviction, disabled cache, warming, cancellation, playback and rapid seeks. To test fallback, prepare a fresh isolated copy with the executable, Example and MediaTools folders only. Run the same suite against that copy. The test requires a reported error and rejection of explicit GPU mode when no hardware backend is available.
 
 ## Local measurements
 
-The benchmark uses the bundled 360-frame Adrift project on Windows x64 with a Ryzen 7 5800X and RTX 3070. Run `python tests/benchmark.py qa05` on an isolated build. It excludes the first request, reports the median of seven additional MCP requests for frame 130 and times a single 1080p NVENC export including completion polling. It verifies the frame count. These are end-to-end observations from this PC. Caching, other applications, source format, drivers and project complexity affect results.
+The benchmark uses the bundled 360-frame Adrift project on Windows x64 with a Ryzen 7 5800X and RTX 3070. Run `python tests/benchmark.py qa06` on an isolated build. It excludes the first request, reports the median of seven additional MCP requests for frame 130 and times a single 1080p NVENC export including completion polling. It verifies the frame count. These are end-to-end observations from this PC. Caching, other applications, source format, drivers and project complexity affect results.
 
 
 | Adrift workload | v0.4.0 | v0.5.0 |

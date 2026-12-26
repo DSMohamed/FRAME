@@ -1,10 +1,10 @@
-# FRAME 0.5 and the Premiere 27.0.1 manual
+# FRAME 0.6 and the Premiere 27.0.1 manual
 
 Scope is the supplied desktop manual and the editor source. This is a capability comparison, not an independent test of Premiere or a claim of equivalent rendering. The reference directory links were not audited individually.
 
 ## FRAME advantages in this comparison
 
-The manual does not document FRAME’s local MCP contract. A client can read project revisions, request rendered frames, submit atomic batches, inspect curve values, track a region, retrieve its coordinates and apply the results as editable keys. Local Whisper captions and offline rendering are bundled. These are specific FRAME workflows. The manual cannot establish their absence from every Premiere extension or integration.
+The manual does not document FRAME’s local MCP contract. A client can read project revisions, request rendered frames, submit atomic batches, inspect curve values, track a region, retrieve its coordinates and apply the results as editable keys. Whisper captions and rendering run locally after setup. FFmpeg is installed separately. These are specific FRAME workflows. The manual cannot establish their absence from every Premiere extension or integration.
 
 ## Workflow coverage
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 using System.Windows;
 using static Frame.Format;
 namespace Frame;
@@ -69,7 +70,7 @@ public partial class MainWindow
         }
         PipeStatus.Text="MCP connected";
         if(tool=="frame_status")return Mcp.Text(new{edit.Revision,edit.Dirty,edit.FileName,edit.Selected,edit.CanUndo,edit.CanRedo,playing=playback.Playing,playhead=edit.Head,
-            fps=30,durationFrames=Doc.Duration,project=Doc,engine=EngineStatus(),source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version="0.5.0"});
+            fps=30,durationFrames=Doc.Duration,project=Doc,engine=EngineStatus(),source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version=Licensing.Version});
         if(tool=="frame_engine"&&Get(o,"action")=="status")return EngineCommand(o);
         if(tool=="frame_motion_info")return MotionDetails(o);
         if(tool=="frame_track"&&Get(o,"action") is "reference" or "status" or "cancel")return await TrackCommand(o);

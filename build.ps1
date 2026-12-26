@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 param([switch]$Restore, [switch]$Publish, [string]$ProjectRoot=$PSScriptRoot)
 $ErrorActionPreference='Stop'
 Set-Location $ProjectRoot
@@ -25,28 +26,20 @@ if (!$vs) {
   } | Select-Object -First 1
 }
 if (!$vs) {throw 'Visual Studio x64 C++ build tools are required.'}
-$native=Join-Path $ProjectRoot 'work\native05'
+$native=Join-Path $ProjectRoot 'work\native06'
 New-Item -ItemType Directory -Force $native | Out-Null
 & "$PSScriptRoot\native\build.cmd" "$vs\VC\Auxiliary\Build\vcvars64.bat" $native
 if ($LASTEXITCODE) {throw 'Native renderer build failed. Check MSVC and Windows SDK (fxc.exe).'}
-$dest='work\debug05'
+$dest='work\debug06'
 if($Publish) {
-  $dest='outputs\v0.5'
+  $dest='outputs\v0.6'
   & $dotnet publish $ProjectFile -c Release --no-restore -o $dest
 } else {
   & $dotnet build $ProjectFile --no-restore -o $dest --self-contained false -p:PublishSingleFile=false
 }
 if ($LASTEXITCODE) {throw 'Build failed'}
 Copy-Item "$native\FrameRender.dll" -Destination "$dest\FrameRender.dll" -Force
-$ff='tools\ffmpeg-9.0.2-essentials_build'
 New-Item -ItemType Directory -Force "$dest\MediaTools"|Out-Null
-foreach($tool in 'ffmpeg','ffprobe'){
-  $path="$dest\MediaTools\$tool.exe"
-  if (!(Test-Path $path) -or ((Get-Item $path).Length -ne (Get-Item "$ff\bin\$tool.exe").Length)) {
-    Copy-Item "$ff\bin\$tool.exe" -Destination $path
-  }
-}
-Copy-Item "$ff\LICENSE" -Destination "$dest\MediaTools\FFmpeg-LICENSE.txt" -Force
 $whisper='tools\whisper'
 foreach($file in @('whisper-cli.exe','ggml*.dll','whisper.dll','SDL2.dll')){
   Copy-Item "$whisper\Release\$file" -Destination "$dest\MediaTools" -Force
@@ -59,11 +52,14 @@ Copy-Item 'tools\dotnet\LICENSE.txt' "$dest\MediaTools\dotnet-LICENSE.txt" -Forc
 Copy-Item 'tools\dotnet\ThirdPartyNotices.txt' "$dest\MediaTools\dotnet-Notices.txt" -Force
 Copy-Item NAudio-LICENSE.txt "$dest\MediaTools\NAudio-LICENSE.txt" -Force
 Copy-Item OpenCV-LICENSE.txt "$dest\MediaTools\OpenCV-LICENSE.txt" -Force
-foreach ($doc in 'README.md','ENGINE.md','CHANGELOG.md','COMPARISON.md','LICENSE') {
+foreach ($doc in 'README.md','ENGINE.md','CHANGELOG.md','COMPARISON.md','LICENSE','LICENSING.md','Install-FFmpeg.ps1') {
   Copy-Item "$PSScriptRootForSources\$doc" -Destination "$dest\$doc" -Force
 }
+New-Item -ItemType Directory -Force "$dest\LICENSES" | Out-Null
+Copy-Item "$PSScriptRootForSources\LICENSES\*.txt" -Destination "$dest\LICENSES" -Force
 if(Test-Path 'showcase\Afterglow.frame'){
   New-Item -ItemType Directory -Force "$dest\Example" | Out-Null
   Copy-Item "showcase\*" -Destination "$dest\Example" -Force
 }
+& "$PSScriptRootForSources\Test-Distribution.ps1" -Path $dest
 Get-Item "$dest\FRAME.exe" | Select-Object FullName,Length

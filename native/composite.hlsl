@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // One dispatch per visible layer. Texture bytes and the packed output are BGRA.
 // Source pixels are sampled at integer centers with transparent borders.
 struct Layer {
