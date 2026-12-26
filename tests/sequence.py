@@ -296,6 +296,19 @@ try:
     before=doc()
     call("project",action="open",path=saved)
     assert doc()==before and state()["fps"]==60
+    # 100 ms at 60 fps is six frames. Use digital silence to check both edges.
+    call("project",action="new",fps=60)
+    quiet=out/"silence.wav"
+    ffmpeg("-f","lavfi","-i","anullsrc=r=48000:cl=stereo:d=1",quiet)
+    call("import",paths=[str(quiet)],append=True)
+    job=call("speech",action="silence",clipId=row("A1")[0]["id"])
+    deadline=time.monotonic()+30
+    while job["state"]=="running":
+        assert time.monotonic()<deadline
+        time.sleep(.1)
+        job=call("speech",action="status")
+    assert job["state"]=="complete" and [(s["startFrame"],s["endFrame"]) for s in job["segments"]]==[(6,54)],job
+    call("project",action="save",name=testname+"-silence")
     call("project",action="showcase")
     print("SEQUENCE PASS")
 finally:

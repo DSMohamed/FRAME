@@ -11,7 +11,7 @@ The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-e
 
 ### Fixes and checks
 
-- Replaced fixed 30 fps assumptions in the timeline, source preview cache, trims, audio sample counts, playback, speech, tracking and both render paths. The two-second cache command now follows the sequence rate.
+- Replaced fixed 30 fps assumptions in the timeline, source preview cache, trims, audio sample counts, playback, speech, tracking and both render paths. The two-second cache command and the 0.1-second pad on each side of a silence cut now follow the sequence rate. Removed repeated tool descriptions from the MCP example.
 - Narrow windows show a shorter Source clock with In and Out details on hover. The Program clock stays visible in the dual view. Opening Source no longer cancels a pending Program still.
 - Checked both window sizes and tested matching, linked trims, playhead conversion, keyframe collision rollback, save and reopen, stale revisions, paired PNGs and real exports through MCP. The initial retime test assumed marker placement left the playhead unchanged. It now seeks to the test position explicitly. One-second MP4 checks at all six rates returned the requested frame counts and one second of audio.
 

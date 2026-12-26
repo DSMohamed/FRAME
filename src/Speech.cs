@@ -96,7 +96,8 @@ public partial class MainWindow
                 void End(int end)
                 {
                     if(start==null)return;
-                    int lo=start.Value+3,hi=Math.Min(end,c.End)-3;
+                    int pad=p.Frames(.1);
+                    int lo=start.Value+pad,hi=Math.Min(end,c.End)-pad;
                     if(hi>lo)items.Add(new(lo,hi,""));
                     start=null;
                 }

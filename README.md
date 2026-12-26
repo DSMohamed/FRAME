@@ -172,14 +172,8 @@ Call `frame_launch` then `frame_status`. Read `project.tracks` in display order,
 | --- | --- |
 | frame_tracks | `{"action":"add","kind":"audio","name":"Dialogue"}` |
 | frame_tracks | `{"action":"sync","track":"T","enabled":true}` |
-| frame_sequence | Inspect settings, change frame rate, ratio and default export size or match a video |
-| frame_monitors | Switch layout and focus or request Source and Program PNGs together |
 | frame_source | `{"action":"open","assetId":"ASSET_ID"}` |
-| frame_sequence | Inspect settings, change frame rate, ratio and default export size or match a video |
-| frame_monitors | Switch layout and focus or request Source and Program PNGs together |
 | frame_source | `{"action":"patch","mode":"both","videoTrack":"V1","audioTrack":"A3","inFrame":15,"outFrame":44}` |
-| frame_sequence | Inspect settings, change frame rate, ratio and default export size or match a video |
-| frame_monitors | Switch layout and focus or request Source and Program PNGs together |
 | frame_source | `{"action":"insert","assetId":"ASSET_ID","startFrame":0}` |
 | frame_edit | `{"operations":[{"op":"duplicate","clipId":"VIDEO_CLIP_ID"}]}` |
 | frame_link | `{"action":"unlink","clipId":"VIDEO_CLIP_ID"}` |
