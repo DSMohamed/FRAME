@@ -25,6 +25,14 @@ public partial class MainWindow
             await Task.Delay(1800);
             Capture("window");
             Log("Initial: "+Notice.Text);
+            SourceOpen(Doc.Source(edit.Active!.Media));
+            SourceSeek(30);SourceAction("markIn");SourceAction("markOut",70);
+            await Task.Delay(550);Capture("source");
+            TracksClick(this,new RoutedEventArgs());await Task.Delay(150);Capture("tracks");DismissClick(null,null);
+            edit.Change("Sequence QA",p=>{p.ManageTrack("add","","video");p.ManageTrack("sync","A1",enabled:true);});
+            videoTarget="V3";routing="video";SourceEdit("overwrite",0);SourceClose();
+            await Task.Delay(450);Capture("sequence");
+            OpenDemo();
             var id=edit.Selected!;
             edit.Change("Animation QA",p=>{
                 var c=p.Find(id);

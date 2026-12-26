@@ -2,6 +2,25 @@
 
 The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-edit history did not exist before Git initialization. Historical Windows builds were tested locally. The public tags contain source, not packaged installers.
 
+## v0.4.0 • Source and sequence editing
+
+- Double-click media to open Source. Scrub or play the original, mark inclusive In and Out frames with I and O, choose video and audio destinations, then insert or overwrite. The + button still appends the full clip.
+- Choose Both to create a linked A/V pair. Separate existing embedded audio, link aligned clips or unlink them in the Clip inspector. Linked selections share timing edits, cuts, duplication, deletion and undo.
+- Add, name, reorder, disable and remove empty tracks in Tracks. Enable Sync for rows that should follow time changes. Insert can split crossing clips. Extract, ripple delete and silence trimming can remove material on synced rows. Sync defaults to off.
+- Added `frame_source`, `frame_tracks`, `frame_link`, `frame_edit` duplication and extended status data. The executable and MCP server report 0.4.0. See README.md for the MCP examples and COMPARISON.md for roadmap coverage.
+
+### Fixes and validation
+
+- Removed fixed track ordering in both render paths and avoided duplicate sound from separated video. Fixed a segment boundary failure with more than ten simultaneous layers and corrected the stale version label. Fixed a track dialog initialization error caught during the debug build.
+- Tested the isolated Windows x64 release using the sequence, precision, integration and motion suites. Checks cover rejected edits and stale revisions, undo, save/reopen, linked edits, source routing, muted audio, layer order, an eleven-track export, preview comparisons, tracking, keyframes, transitions, local captions and silence cuts. The debug UI check also exercised Source and Tracks.
+
+### Compatibility and limits
+
+- Save a copy before upgrading. Schemas 1–3 open with the default track layout. New saves use schema 4 and require v0.4 or later.
+- Source and Program share the viewer. Marks and patch choices belong to the open source session. Links support one aligned video and audio pair. Unlink keeps the sound on its own track. Markers remain at fixed timeline positions.
+- One title track plus up to 64 combined video and audio tracks at 30 fps. The practical number of simultaneous layers depends on media size, decoder resources and FFmpeg command length. Overlap and source-bound errors reject the edit.
+- This GitHub release contains source. Use `./bootstrap.ps1` on Windows to build locally. Keep the unsigned executable with its MediaTools and Example folders.
+
 ## v0.3.0 • Precision editing
 
 - Added Edit (Ctrl+J), signed roll, slip, slide, ripple trims, rate stretch, insert, overwrite, lift and extract. Ctrl+M places a marker, Up/Down jump between cuts and Shift+Up/Down jump between markers.

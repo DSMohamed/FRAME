@@ -10,8 +10,8 @@ static class ObjectTracker
 {
     public static Project Isolate(Project project,Clip clip)
     {
-        Require(clip.Track.StartsWith('V')&&project.Source(clip.Media).Kind=="video","Select a video on V1 or V2.");
-        return new Project{Ratio=project.Ratio,Assets=[project.Source(clip.Media)],Clips=[clip with {Transition="none"}]};
+        Require(clip.Track.StartsWith('V')&&project.Source(clip.Media).Kind=="video","Select a video on a video track.");
+        return new Project{Tracks=project.Tracks,Ratio=project.Ratio,Assets=[project.Source(clip.Media)],Clips=[clip with {Transition="none"}]};
     }
     public static List<TrackPoint> Analyze(TrackingRun run,Action<int> report,CancellationToken ct)
     {
@@ -123,8 +123,8 @@ public partial class MainWindow
         if(mode=="follow")
         {
             var overlay=Doc.Find(target);
-            Require(overlay.Id!=c.Id && overlay.Track is "T" or "V2" && overlay.Start<=first && overlay.End>=first+count,
-                "Choose a separate title or V2 overlay spanning the entire tracking range.");
+            Require(overlay.Id!=c.Id && overlay.Track[0]!='A' && overlay.Start<=first && overlay.End>=first+count,
+                "Choose a separate title or video overlay spanning the entire tracking range.");
         }
         if(mode=="label")Require(!Doc.Clips.Any(t=>t.IsTitle&&t.Start<first+count&&t.End>first),"Move overlapping titles or choose a shorter range.");
         Pause();
@@ -174,7 +174,7 @@ public partial class MainWindow
         else if(mode=="blur")c=p.Find(run.Clip.Id);
         else {
             c=p.Find(target);
-            Require(c.Id!=run.Clip.Id && c.Track is "T" or "V2" && c.Start<=run.Start && c.End>trackPath[^1].Frame,"Target must be a separate title or V2 layer covering the motion.");
+            Require(c.Id!=run.Clip.Id && c.Track[0]!='A' && c.Start<=run.Start && c.End>trackPath[^1].Frame,"Target must be a separate title or video layer covering the motion.");
         }
         string[] props=mode=="blur"?["maskX","maskY","maskW","maskH","maskBlur"]:["x","y"];
         int start=run.Start-c.Start,end=trackPath[^1].Frame-c.Start;

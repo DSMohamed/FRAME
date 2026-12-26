@@ -24,7 +24,7 @@ public partial class MainWindow
     void BuildMotion(Clip c)
     {
         bool audio=c.Track.StartsWith('A');
-        bool hasAudio=c.Media!=null&&Doc.Source(c.Media).Audio;
+        bool hasAudio=!c.VideoOnly&&c.Media!=null&&Doc.Source(c.Media).Audio;
         var available=Motion.Parameters.Where(p=>p.Name=="gain"?hasAudio:!audio).ToArray();
         if(!available.Any(x=>x.Name==motionProperty))motionProperty=available[0].Name;
         string prop=motionProperty;

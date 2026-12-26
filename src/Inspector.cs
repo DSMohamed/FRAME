@@ -31,7 +31,7 @@ public partial class MainWindow
         try
         {
             if(clip!=edit.Active)return;
-            edit.Change("Adjusted "+Doc.Label(clip),p=>change(p.Find(clip.Id)));
+            edit.Change("Adjusted "+Doc.Label(clip),p=>{var c=p.Find(clip.Id);change(c);p.Match(c,clip);});
         }
         catch(Exception ex){Status(ex.Message,true);BuildInspector();}
     }
@@ -68,6 +68,7 @@ public partial class MainWindow
         name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;name.ToolTip=Doc.Label(c);
         Inspector.Children.Add(name);
         var meta=Label($"{c.Track}    ·    {TC(c.Start)}   –   {TC(c.End)}");meta.Margin=new Thickness(0,4,0,0);Inspector.Children.Add(meta);
+        if(inspectorTab==0)LinkControls(c);
         void Number(string key,double val,double low,double high,double tick,Action<Clip,double> update,string suffix="")
         {
             var grid=new Grid{Margin=new Thickness(0,4,0,4)};
@@ -136,7 +137,7 @@ public partial class MainWindow
             Number("Position Y",c.Y*100,-100,100,1,(t,n)=>t.Y=n/100);
             Number("Opacity",c.Opacity*100,0,100,1,(t,n)=>t.Opacity=n/100,"%");
         }
-        if(c.Media!=null && Doc.Source(c.Media).Audio)
+        if(!c.VideoOnly && c.Media!=null && Doc.Source(c.Media).Audio)
         {
             Section("Audio");
             Number("Volume",c.Gain*100,0,300,1,(t,n)=>t.Gain=n/100,"%");
@@ -170,7 +171,7 @@ public partial class MainWindow
             var p=Doc.Clone();var t=p.Find(c.Id);
             t.Start=Frames(double.Parse(start.Text));t.Length=Frames(double.Parse(duration.Text));
             if(source!=null)t.In=double.Parse(source.Text);
-            edit.Commit("Changed clip timing",p);Seek(t.Start);
+            p.Match(t,c);edit.Commit("Changed clip timing",p);Seek(t.Start);
         });
     }
     void ResetClick(object? s,RoutedEventArgs? e)
@@ -184,6 +185,7 @@ public partial class MainWindow
     void Dialog(string title)
     {
         DialogPanel.Width=434;
+        if(sourcePlayer.Playing)SourceAction("pause");
         Pause();
         Curtain.Visibility=Visibility.Visible;
         DialogTitle.Text=title;DialogContent.Children.Clear();
@@ -244,7 +246,7 @@ public partial class MainWindow
         Dialog("FRAME   /   Shortcuts");
         DialogContent.Children.Add(new TextBlock{Text="Ctrl+N / O / S     New / Open / Save\nCtrl+Shift+S       Save a copy\nCtrl+I / E         Import / Export\nCtrl+Z / Y         Undo / Redo\nSpace              Play or pause\n← / →              Step one frame\nShift+← / →        Step one second\nHome / End         Jump to start / end\nS / T              Split / Add title\nDel / Shift+Del    Delete / Ripple on track\nCtrl+D             Duplicate\nF / M              Fullscreen / Mute preview\nN / Alt+drag       Snap / Ignore snapping\nCtrl+wheel / \\     Zoom / Fit timeline",
             FontFamily=new FontFamily("Consolas"),FontSize=14,LineHeight=21,Margin=new Thickness(0,0,0,14)});
-        DialogContent.Children.Add(Label("Double-click media to append, or drag it to a track. Drag clip edges to trim. Click a track icon to hide and silence it. Project files reference your original media."));
+        DialogContent.Children.Add(Label("Double-click media for Source. Mark I/O, then comma to insert or period to overwrite. Esc returns to Program. Click + to append or drag onto a track. Tracks manages rows. Click Sync to include a row in ripple edits. Drag clip edges to trim. Click a track icon to hide and silence it. Project files reference your original media."));
         if(File.Exists(Storage.Showcase))DialogContent.Children.Add(ActionButton("Adrift   ·   motion and tracking",()=>{DismissClick(null,null);if(CanReplace())OpenShowcase();}));
         DialogContent.Children.Add(ActionButton("Afterglow   ·   basic timeline",()=>{DismissClick(null,null);if(CanReplace())OpenDemo();}));
         DialogContent.Children.Add(ActionButton("Done",()=>DismissClick(null,null),true));

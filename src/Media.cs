@@ -167,11 +167,11 @@ public static class Media
         if(audio)filters.Add($"anullsrc=r=48000:cl=stereo,atrim=end_sample={count*1600L}[a0]");
         int input=0,v=0,a=0;
         foreach(var c in doc.Clips.Where(x=>x.Start<first+count && x.End>first && !doc.Muted.Contains(x.Track))
-            .OrderByDescending(x=>Array.IndexOf(Project.Tracks,x.Track)).ThenBy(x=>x.Start))
+            .OrderByDescending(x=>Array.IndexOf(doc.Tracks,x.Track)).ThenBy(x=>x.Start))
         {
             var source=c.IsTitle?null:doc.Source(c.Media);
             bool visual=video && !c.Track.StartsWith('A');
-            bool sound=audio && source?.Audio==true && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain"));
+            bool sound=audio && !c.VideoOnly && source?.Audio==true && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain"));
             if(!visual && !sound)continue;
             int offset=Math.Max(0,first-c.Start);
             int start=Math.Max(0,c.Start-first);
@@ -265,7 +265,8 @@ public static class Media
             {
                 var c=ordered[i];
                 if(c.End<=start)continue;
-                if(++seen>10){end=c.Start;break;}
+                // All layers active at the boundary must stay in the same segment.
+                if(++seen>10&&c.Start>start){end=c.Start;break;}
             }
             Require(end>start,"Invalid timeline segment.");
             result.Add((start,end-start));

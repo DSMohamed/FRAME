@@ -16,9 +16,9 @@ if($Restore) {
   if ($LASTEXITCODE) {throw 'Restore failed'}
   return
 }
-$dest='work\debug03'
+$dest='work\debug04'
 if($Publish) {
-  $dest='outputs\v0.3'
+  $dest='outputs\v0.4'
   & $dotnet publish $ProjectFile -c Release --no-restore -o $dest
 } else {
   & $dotnet build $ProjectFile --no-restore -o $dest --self-contained false -p:PublishSingleFile=false

@@ -1,20 +1,28 @@
-# FRAME • Video Studio 0.3
+# FRAME • Video Studio 0.4
 
 [Release history](CHANGELOG.md) · [Feature comparison](COMPARISON.md) · [MIT license](LICENSE)
 
-Open **Edit** on the timeline toolbar or press **Ctrl+J**. Pick a tool from the top menu. Offsets are signed frame counts. Roll changes the shared cut, slide moves the middle clip and adjusts both neighbors, slip changes only the source in-point, and ripple changes the selected clip’s end and shifts later clips on its track. Stretch preserves source duration by changing speed. Insert makes room, overwrite replaces the destination range, lift leaves a gap and extract closes it. All affect a single track. Existing media bounds and overlap checks apply.
+## Source and sequence editing
 
-**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. Version 0.3 reads v1 and v2 project schemas and writes v3.
+1. Double-click a bin asset to open **Source** in the viewer. The timeline keeps its own playhead. Scrub the source, step with the arrows or use Space. Press **I** and **O** to mark the first and last frames to keep. Both endpoints count. Clear resets to the whole clip.
+2. Choose **Both**, **Video** or **Audio** and the destination tracks. Both creates a linked picture and sound pair. Choose the destination time on the timeline. Press **comma** to insert or **period** to overwrite. The sequence playhead advances to the first frame after the edit. Press **Esc** or **Program** to return to timeline preview. Source marks and routing last until you close or replace the source.
+3. Select either linked clip to highlight both. Move, trim, slip, stretch, split, duplicate or delete the pair together. Video effects and audio volume remain independent. The Clip inspector offers **Separate audio** for a video with embedded sound. **Unlink** leaves audio on its own track. To link two existing clips, align their starts and lengths and choose **Link aligned A/V**. The audio clip becomes the sole soundtrack for the pair.
+4. Choose **Tracks** to add, name, reorder, disable or remove empty tracks. The top video track covers the tracks below it. IDs stay with the track when reordered. Hover over the track ID for its name. Shift+wheel scrolls vertically. The title track stays on top. Keep at least one video and one audio track.
+5. Click **Sync** beside any track to include it in time changes. Sync locks start off. Insert splits crossing clips and moves later material right. Extract, ripple delete and silence trimming remove the corresponding time, including material inside the interval on sync-locked tracks. Ripple trims also affect locked tracks. Overwrite and lift leave unrelated tracks alone. Linked partners follow even when their Sync toggle is off. Use Undo to reverse the whole edit.
+
+## Precision edits
+
+Open **Edit** on the timeline toolbar or press **Ctrl+J**. Pick a tool from the top menu. Offsets are signed frame counts. Roll changes the shared cut, slide moves the middle clip and adjusts both neighbors, slip changes only the source in-point, and ripple changes the selected clip’s end and shifts later clips on its track. Stretch preserves source duration by changing speed. Insert makes room, overwrite replaces the destination range, lift leaves a gap and extract closes it. The target, its linked clips and any applicable sync locks determine which tracks change. Existing media bounds and overlap checks apply.
+
+**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. Version 0.4 reads schemas 1–4 and saves schema 4. Older editors cannot open a schema 4 save.
 
 MCP exposes these edits through **frame_precision**. Use frame_status to read project.markers, frame_transport to seek and frame_history to undo. All v0.2 tools remain available.
 
 Windows x64 desktop editor and local MCP server. Open **FRAME.exe** in its current folder. Keep **MediaTools** and **Example** beside it. The app needs write access to this folder to store projects, renders and recovery data.
 
-## Try the new tools
+## Motion and examples
 
 Press **Space** to play *Adrift*. Select the first V1 clip, then **Motion** or **K** to see the animated scale. The gold diamonds on a clip mark its keyframes. The second shot uses an automatic track of the balloon to animate the Aurora title. Select that title and choose **Position X** or **Position Y** to inspect the result. Choose the third V1 clip and open **Transitions** to see the incoming iris. Both example projects can be reopened with **F1**.
-
-Version 0.2 reads 0.1 projects. Use **Save as** on older projects to keep a copy that still opens in v0.1. A project saved by 0.2 includes the new format.
 
 ### Keyframes
 
@@ -29,15 +37,15 @@ Version 0.2 reads 0.1 projects. Use **Save as** on older projects to keep a copy
 
 ### Tracking
 
-Select a V1 or V2 video, seek to the first tracking frame and click **Track** in the timeline toolbar. Draw a close box with a recognizable edge. Choose a blur, a new label or an existing title or V2 overlay, then choose a duration. Tracking starts at the current playhead if inside the clip. One pass can cover 2–1800 frames. For longer shots, run another pass on the next range. A new label needs a free section of the title track. Following an existing layer replaces its X and Y keys within the tracked interval.
+Select a clip on a video track, seek to the first tracking frame and click **Motion track** in the timeline toolbar. Draw a close box with a recognizable edge. Choose a blur, a new label or an existing title or video overlay, then choose a duration. Tracking starts at the current playhead if inside the clip. One pass can cover 2–1800 frames. For longer shots, run another pass on the next range. A new label needs a free section of the title track. Following an existing layer replaces its X and Y keys within the tracked interval.
 
 Tracking uses local OpenCV template matching, with bounded scale changes. It works best on high-contrast subjects that stay visible. Rapid movement, similar-looking objects, scene changes and occlusion can cause drift or a partial result. Review the entire range, especially before using blur for privacy. Correct positions in Motion. A tracked path is baked into editable keys, so rerun it after changing the footage, timing, framing or aspect ratio. The tracking view isolates the chosen clip from other layers and transitions.
 
 ## First edit
 
 1. Open the simpler *Afterglow* project with **F1 → Afterglow** to practice on the original landscapes and music.
-2. Press **Ctrl+N** for a blank project. Use **Ctrl+I** or drop files into the media bin. Double-click a file or use **+** to append it. Drag media from the bin to position it on a specific track.
-3. Use **V1** for the main edit, **V2** for overlays, **T** for titles and captions, and **A1/A2** for audio. Video clips keep their sound. A video with audio can also be dragged from the bin onto an audio track to use just its sound.
+2. Press **Ctrl+N** for a blank project. Use **Ctrl+I** or drop files into the media bin. Double-click for Source or use **+** to append the full asset. Drag media from the bin to position it on a specific track.
+3. Use **V1** for the main edit, **V2** for overlays, **T** for titles and captions, and **A1/A2** for audio. Appended videos keep their embedded sound. A video with audio can also be dragged from the bin onto an audio track to use just its sound.
 4. Select a clip, scrub the ruler and press **S** to split. Drag the center to move it or either edge to trim. Overlaps on the same track are rejected. Hold **Alt** while dragging to ignore snapping.
 5. In **Inspector**, adjust scale, position, color, volume, speed or fades. Click a number to type an exact value and press **Enter**. Use **Edit in-point and duration** for precise timing in seconds. Leave extra space after a clip before slowing it down.
 6. Use **T** to add a title at the playhead. Select it to change the words, font, color, size, background or placement. Click **Apply text** after typing.
@@ -49,7 +57,7 @@ Tracking uses local OpenCV template matching, with bounded scale changes. It wor
 
 Select a clip with sound and click **Speech**. For automatic captions choose a language code such as `en` or `ar`, or use `auto`. FRAME runs multilingual Whisper base locally on the CPU. Keep the timeline unchanged until it finishes. Leave room on T for the new titles. Review wording and timing before export, especially for short, noisy or multilingual recordings. Captions are burned into the picture.
 
-**Remove silence** shortens the selected clip and moves later clips on the same track. It keeps about 0.1 seconds on either side of each cut. Other tracks stay in place, so remove pauses before adding captions or synchronized overlays. Ctrl+Z undoes the entire operation.
+**Remove silence** shortens the selected clip and moves later clips on the same track. It keeps about 0.1 seconds on either side of each cut. Linked clips and sync-locked tracks follow each cut. Check Sync before trimming. Ctrl+Z undoes the entire operation.
 
 ## Keyboard
 
@@ -60,8 +68,8 @@ Select a clip with sound and click **Speech**. For automatic captions choose a l
 | Home / End | Start or end |
 | Ctrl + wheel, wheel, `\` | Zoom, scroll, fit timeline |
 | S, T, N | Split, add title, toggle snapping |
-| Delete, Shift+Delete | Delete, close the gap on that track |
-| Ctrl+D | Duplicate selected clip at end of track |
+| Delete, Shift+Delete | Delete, ripple delete with links and sync locks |
+| Ctrl+D | Duplicate selected clip or pair at the end |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+N / O / S | New, open, save |
 | Ctrl+Shift+S | Save a copy |
@@ -69,16 +77,16 @@ Select a clip with sound and click **Speech**. For automatic captions choose a l
 | K | Motion curves on selected clip |
 | F1 | Shortcuts and example |
 
-Click the eye or audio symbol beside a track to disable that track for both playback and export. The speaker below Preview affects playback only.
+Click the eye or audio symbol beside a track to disable that track for both playback and export. The speaker below Program affects playback only.
 
 ## Codex and MCP
 
 The stdio server is built into the executable. It connects to the desktop app via a Windows named pipe for the current account. It does not start a web server. The server can read local media that a client requests, return frames and transcripts, modify the open timeline and create files. Use it with trusted clients. Speech processing and rendering are local. When using an AI client, any preview images, paths or transcript text requested by that client can be sent to the client's model.
 
-For this installation the executable is `E:\FRAME\outputs\v0.3\FRAME.exe`. If registering it on another machine, change the path as needed.
+For this installation the executable is `E:\FRAME\outputs\v0.4\FRAME.exe`. If registering it on another machine, change the path as needed.
 
 ```powershell
-codex mcp add frame -- "E:\FRAME\outputs\v0.3\FRAME.exe" --mcp
+codex mcp add frame -- "E:\FRAME\outputs\v0.4\FRAME.exe" --mcp
 codex mcp get frame
 ```
 
@@ -92,6 +100,10 @@ Try asking Codex to “Use FRAME to inspect my current timeline. Show me frames 
 | frame_status | Get project, revision, media, clips, selection, playhead and export state |
 | frame_project | Create, open, save a new copy or open the example |
 | frame_import | Probe local media and optionally append it |
+| frame_source | Open, play, pause, seek, mark, patch and place source ranges |
+| frame_tracks | List, add, rename, reorder, mute, sync and remove empty tracks |
+| frame_link | Separate embedded sound, link or unlink aligned clips |
+| frame_precision | Markers, roll, slip, slide, ripple, stretch and range edits |
 | frame_edit | Apply up to 150 operations as one undoable change |
 | frame_motion_info | Inspect all 26 parameter ranges, available easing modes, looks, transitions, keys and sampled values |
 | frame_motion | Set, move or delete keyframes, apply and reset effects, looks and transitions as one undo step |
@@ -102,6 +114,23 @@ Try asking Codex to “Use FRAME to inspect my current timeline. Show me frames 
 | frame_speech | Transcribe, create captions, locate silence or trim pauses. Poll status for results |
 | frame_export | Start a background render of a snapshot |
 | frame_cancel_export | Cancel the active render |
+
+### MCP sequence example
+
+Call `frame_launch` then `frame_status`. Read `project.tracks` in display order, `trackNames`, `syncLocks`, clip `link` IDs and `videoOnly`. Use the latest `revision` on each project change. Substitute an imported audiovisual asset ID and the track ID returned by add. The example starts with the default tracks.
+
+| Tool | Arguments |
+| --- | --- |
+| frame_tracks | `{"action":"add","kind":"audio","name":"Dialogue"}` |
+| frame_tracks | `{"action":"sync","track":"T","enabled":true}` |
+| frame_source | `{"action":"open","assetId":"ASSET_ID"}` |
+| frame_source | `{"action":"patch","mode":"both","videoTrack":"V1","audioTrack":"A3","inFrame":15,"outFrame":44}` |
+| frame_source | `{"action":"insert","assetId":"ASSET_ID","startFrame":0}` |
+| frame_edit | `{"operations":[{"op":"duplicate","clipId":"VIDEO_CLIP_ID"}]}` |
+| frame_link | `{"action":"unlink","clipId":"VIDEO_CLIP_ID"}` |
+| frame_link | `{"action":"link","clipId":"VIDEO_CLIP_ID","otherClipId":"AUDIO_CLIP_ID"}` |
+
+The insert returns both clip IDs and places 30 frames. Use `seek` with `frame`, then `markIn` or `markOut` for interactive marks. The other source actions are `status`, `play`, `pause`, `clear`, `overwrite` and `close`. Use `frame_preview` with `assetId` and `frames` for source PNGs. Monitor changes live outside undo history. Check `frame_status.source` or supply explicit marks, routes and asset ID before placement. Send `frame_link` action `separate` with `clipId` and an empty destination range on `audioTrack` for appended video. Set `frame_tracks` action to `list`, `add`, `rename`, `up`, `down`, `mute`, `sync` or `remove`. Use `track` for existing IDs and `enabled` for switches.
 
 Call **frame_motion_info** to discover parameter names and limits. **frame_motion** accepts up to 1,000 operations. Keyframe times are relative to the clip start. Transition lengths are 1–300 frames and are capped to the incoming clip length during rendering. Gain supports 40 keys per clip, evaluated in 10 ms audio blocks with nonlinear segments approximated by eight linear steps.
 
@@ -118,7 +147,7 @@ Replace each clip ID with one from **frame_status**. The following example expec
 
 For tracking, use **frame_track** with action `reference` for the exact isolated canvas. Then use `start` with clipId, absolute timeline startFrame, lengthFrames, mode and a box with normalized left, top, width and height. Poll `status` with includePoints set to true for center coordinates. The `analyze` mode lets you review the path before calling `apply` with mode `blur`, `label` or `follow`. Supply targetClipId for follow. A project change invalidates unapplied tracking results. **frame_project** supports `showcase` for Adrift and `example` for Afterglow.
 
-Use integer frames at 30 fps for timeline positions and lengths. Source in-points use seconds. Read the latest revision before editing. Example arguments for `frame_edit` on a blank timeline follow.
+Use integer frames at 30 fps for timeline positions and lengths. The sourceSeconds field uses seconds. Source monitor marks use integer frames. Read the latest revision before editing. Example arguments for `frame_edit` on a blank timeline follow.
 
 ```json
 {
@@ -128,11 +157,21 @@ Use integer frames at 30 fps for timeline positions and lengths. Source in-point
 }
 ```
 
-MCP saves and exports use new names under **Studio/Projects** and **Studio/Exports**. The desktop app also offers a Windows save dialog. Unsaved work blocks project replacement over MCP. Preview and playback use reduced resolution. Full output uses the selected export dimensions. Very high-resolution media, many cuts, or heavily layered projects can slow live playback. Export requires free space for temporary segments. This version uses one title track, two visual tracks, two audio tracks, a fixed 30 fps timeline and SDR MP4 export.
+MCP saves and exports use new names under **Studio/Projects** and **Studio/Exports**. The desktop app also offers a Windows save dialog. Unsaved work blocks project replacement over MCP. Preview and playback use reduced resolution. Full output uses the selected export dimensions. Very high-resolution media, many cuts, or heavily layered projects can slow live playback. Export requires free space for temporary segments. This version uses one title track and up to 64 combined video and audio tracks, a fixed 30 fps timeline and SDR MP4 export.
 
 ## Build and tests
 
-Source and scripts live in the E:\FRAME project root. From the project root, run `./build.ps1` for the debug build and `./build.ps1 -Publish` to refresh the portable release with the editor and MCP server closed. The local SDK is in tools/dotnet. On a clean checkout, `./bootstrap.ps1` downloads pinned dependencies, restores NuGet packages and generates the sample media. The tests in tests/integration.py and tests/motion.py exercise the stdio protocol and actual media output in a disposable copy under work. Do not point the tests at projects you are editing.
+Source and scripts live in the E:\FRAME project root. From the project root, run `./build.ps1` for the debug build and `./build.ps1 -Publish` to refresh the portable release with the editor and MCP server closed. The local SDK is in tools/dotnet. On a clean checkout, `./bootstrap.ps1` downloads pinned dependencies, restores NuGet packages and generates the sample media. Use a fresh disposable test folder under work. The tests drive the desktop over stdio and save test projects and renders. Keep them separate from your editing session.
+
+```powershell
+Copy-Item outputs/v0.4 work/qa04 -Recurse
+python tests/sequence.py qa04
+python tests/precision.py qa04
+python tests/integration.py qa04
+python tests/motion.py qa04
+```
+
+The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
 
 ## Components
 

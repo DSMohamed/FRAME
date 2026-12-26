@@ -22,13 +22,13 @@ public sealed class Timeline : FrameworkElement
     public double Offset;
     public double Unit=3;
     public bool Fitted=true;
-    double Row=>Math.Max(1,(ActualHeight-Top)/5);
+    double Row=>Math.Max(1,(ActualHeight-Top)/Editor.Doc.Tracks.Length);
     public double Page=>Math.Max(1,ActualWidth-Left);
     public double MaxScroll=>Math.Max(0,Editor.Doc.Duration*Unit-Page*.85);
     double X(int frame)=>Left+frame*Unit-Offset;
     int At(double x)=>Math.Max(0,(int)Math.Round((x+Offset-Left)/Unit));
-    int Lane(double y)=>Math.Clamp((int)((y-Top)/Row),0,4);
-    string Track(double y)=>Project.Tracks[Lane(y)];
+    int Lane(double y)=>Math.Clamp((int)((y-Top)/Row),0,Editor.Doc.Tracks.Length-1);
+    string Track(double y)=>Editor.Doc.Tracks[Lane(y)];
     static readonly Dictionary<string,Brush> Colors=[];
     static Brush B(string s)
     {
@@ -103,20 +103,22 @@ public sealed class Timeline : FrameworkElement
         d.DrawRectangle(B("15171C"),null,new Rect(0,0,ActualWidth,ActualHeight));
         d.DrawRectangle(B("202229"),null,new Rect(0,0,ActualWidth,Top));
         var doc=Editor.Doc;
-        for(int i=0;i<5;i++)
+        for(int i=0;i<doc.Tracks.Length;i++)
         {
             double y=Top+i*Row;
-            var t=Project.Tracks[i];
+            var t=Editor.Doc.Tracks[i];
             bool off=doc.Muted.Contains(t);
             d.DrawRectangle(B(i%2==1?"17191F":"191B21"),null,new Rect(0,y,ActualWidth,Row));
             d.DrawRectangle(B("1E2027"),null,new Rect(0,y,Left,Row));
             Line(d,B("2B2D35"),0,y,ActualWidth,y);
-            var clr=B(off?"696C77":i==0?"E0B9FF":i>=3?"77DCC1":"93BFFD");
-            Label(d,t,14,y+Row/2,clr,12,28,Bold);
-            Label(d,i==0?"Title":i>2?"Audio":"Video",40,y+Row/2,B(off?"696C77":"B2B6C1"),12);
+            var clr=B(off?"696C77":i==0?"E0B9FF":t[0]=='A'?"77DCC1":"93BFFD");
+            Label(d,t,9,y+Row/2,clr,12,31,Bold);
+            bool sync=doc.SyncLocks.Contains(t);
+            if(sync)d.DrawRoundedRectangle(B("19483F"),null,new Rect(39,y+Row/2-10,38,20),4,4);
+            Label(d,"Sync",44,y+Row/2,B(sync?"88F5D2":"969DAF"),11,36,sync?Bold:Regular);
             double cy=y+Row/2, cx=95;
             var pen=new Pen(B(off?"FF8054":"A1A5B3"),1.2);
-            if(i<=2)
+            if(t[0]!='A')
             {
                 d.PushTransform(new TranslateTransform(cx,cy));
                 d.DrawGeometry(null,pen,Geometry.Parse("M-8,0 Q0,-9.5 8,0 Q0,9.5 -8,0 Z"));
@@ -144,7 +146,7 @@ public sealed class Timeline : FrameworkElement
         foreach(var c in doc.Clips)
         {
             if(ghost?.Id==c.Id)continue;
-            DrawClip(d,c,c.Id==Editor.Selected,doc.Muted.Contains(c.Track));
+            DrawClip(d,c,c.Id==Editor.Selected||c.Link!=null&&c.Link==Editor.Active?.Link,doc.Muted.Contains(c.Track));
         }
         if(ghost!=null)DrawClip(d,ghost,true,false);
         foreach(var cue in doc.Markers){
@@ -166,7 +168,7 @@ public sealed class Timeline : FrameworkElement
     {
         double x=X(c.Start)+1,width=Math.Max(c.Length*Unit-2,2),hh=Row-6;
         if(x+width<Left||x>ActualWidth||hh<6)return;
-        double y=Top+Array.IndexOf(Project.Tracks,c.Track)*Row+3;
+        double y=Top+Array.IndexOf(Editor.Doc.Tracks,c.Track)*Row+3;
         bool audio=c.Track.StartsWith('A');
         var color=B(c.IsTitle?"644988":audio?"23584F":c.Track=="V1"?"315489":"295A73");
         var highlight=B(c.IsTitle?"E2C7FF":audio?"8BF3CF":"C7DCFF");
@@ -182,7 +184,7 @@ public sealed class Timeline : FrameworkElement
         if(c.Media!=null)
         {
             var a=Editor.Doc.Source(c.Media);
-            if(a.Audio&&c.Gain>0&&Thumbs.TryGetValue(ThumbKey(a,true),out var wave))
+            if(!c.VideoOnly&&a.Audio&&c.Gain>0&&Thumbs.TryGetValue(ThumbKey(a,true),out var wave))
             {
                 double inset=c.In*30/c.Speed*Unit;
                 double full=a.Duration*30/c.Speed*Unit;
@@ -203,7 +205,7 @@ public sealed class Timeline : FrameworkElement
         }
         if(c.IsTitle)Label(d,"T",tx,y+hh*.5,highlight,14,20,Bold);
         if(c.IsTitle)tx+=20;
-        string name=Editor.Doc.Label(c)+(c.Speed!=1?$"  ·  {c.Speed:0.##}×":"");
+        string name=(c.Link==null?"":"↔  ")+Editor.Doc.Label(c)+(c.Speed!=1?$"  ·  {c.Speed:0.##}×":"");
         Label(d,name,tx,y+hh*(audio||waveform?.27:hh>=47 && !c.IsTitle?.36:.5),B("F5F7FD"),12,end-tx-6,Bold);
         if(!audio && !waveform && !c.IsTitle && hh>=47)Label(d,TC(c.Length)[3..],tx,y+hh*.71,highlight,11,end-tx-4,Mono);
         if(c.FadeIn>0)Line(d,highlight,x,y+hh,x+Math.Min(c.Length,c.FadeIn)*Unit,y,1.2);
@@ -257,10 +259,12 @@ public sealed class Timeline : FrameworkElement
         down=e.GetPosition(this);
         if(down.X<Left)
         {
-            if(down.Y>=Top && down.X>78)
+            if(down.Y>=Top && down.X>37)
             {
                 var track=Track(down.Y);
-                Editor.Change("Toggled "+track,p=>{if(!p.Muted.Remove(track))p.Muted.Add(track);});
+                bool sync=down.X<=78;
+                Editor.Change((sync?"Sync lock · ":"Toggled ")+track,p=>p.ManageTrack(sync?"sync":"mute",track,
+                    enabled:!(sync?p.SyncLocks:p.Muted).Contains(track)));
             }
             return;
         }
@@ -282,8 +286,9 @@ public sealed class Timeline : FrameworkElement
         var pt=e.GetPosition(this);
         if(mode==Mode.None)
         {
+            ToolTip=pt.X<Left&&pt.Y>=Top?Editor.Doc.TrackLabel(Track(pt.Y))+(pt.X>78?" · Toggle track":pt.X>37?" · Toggle sync lock":""):null;
             var clip=Hit(pt);
-            Cursor=clip!=null?(Side(clip,pt.X)==Mode.Move?Cursors.Hand:Cursors.SizeWE):pt.X<Left&&pt.X>78?Cursors.Hand:Cursors.Arrow;
+            Cursor=clip!=null?(Side(clip,pt.X)==Mode.Move?Cursors.Hand:Cursors.SizeWE):pt.X<Left&&pt.X>37?Cursors.Hand:Cursors.Arrow;
             return;
         }
         if(mode==Mode.Seek){Seek?.Invoke(At(pt.X));return;}
@@ -320,7 +325,12 @@ public sealed class Timeline : FrameworkElement
         {
             try
             {
-                Editor.Change("Adjusted clip",p=>p.Clips[p.Clips.FindIndex(x=>x.Id==result.Id)]=result);
+                Editor.Change("Adjusted clip",p=>{
+                    var old=p.Find(result.Id);
+                    p.Clips[p.Clips.IndexOf(old)]=result;
+                    p.Match(result,old);
+                    if(old.End==result.End&&old.Start!=result.Start)p.Partner(result)?.ShiftKeys(old.Start-result.Start);
+                });
             }
             catch(Exception ex){Feedback?.Invoke(ex.Message);}
         }
@@ -329,6 +339,7 @@ public sealed class Timeline : FrameworkElement
     protected override void OnLostMouseCapture(MouseEventArgs e){mode=Mode.None;ghost=null;InvalidateVisual();}
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
+        if(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))return;
         if((Keyboard.Modifiers&ModifierKeys.Control)!=0)Zoom(Unit*Math.Pow(1.25,e.Delta/120.0),e.GetPosition(this).X);
         else {Offset-=e.Delta;UpdateRange();}
         e.Handled=true;

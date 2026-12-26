@@ -109,7 +109,7 @@ public class Playback
             using var video=new Decoder(p,start,true,pixels.Length,ct);
             {
                 await video.Read(pixels);
-                if(!muted && p.Clips.Any(c=>c.End>start && c.Media!=null && p.Source(c.Media).Audio && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain")) && !p.Muted.Contains(c.Track)))
+                if(!muted && p.Clips.Any(c=>c.End>start && !c.VideoOnly && c.Media!=null && p.Source(c.Media).Audio && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain")) && !p.Muted.Contains(c.Track)))
                 {
                     sound=new Decoder(p,start,false,6400,ct);
                     var buf=new BufferedWaveProvider(new WaveFormat(48000,16,2)){BufferDuration=TimeSpan.FromSeconds(2)};

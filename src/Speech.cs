@@ -23,7 +23,7 @@ public partial class MainWindow
             DialogContent.Children.Add(ActionButton("Cancel analysis",()=>{speechStop?.Cancel();DismissClick(null,null);}));
             return;
         }
-        if(edit.Active is not {Media:not null} c|| !Doc.Source(c.Media).Audio)
+        if(edit.Active is not {Media:not null} c|| c.VideoOnly || !Doc.Source(c.Media).Audio)
         {
             DialogContent.Children.Add(Label("Select a video with sound or an audio clip to generate captions or remove quiet passages."));
             DialogContent.Children.Add(ActionButton("Done",()=>DismissClick(null,null),true));return;
@@ -38,7 +38,7 @@ public partial class MainWindow
             StartSpeech(c.Id,op,lang.Text.Trim().ToLowerInvariant(),-35,.5);
         }
         DialogContent.Children.Add(ActionButton("Generate captions",()=>Run("captions"),true));
-        var cut=Label($"Cut silences of at least 0.5s below −35 dB, leaving 0.1s padding. Later clips on {c.Track} move earlier. Other tracks stay in place. Undo reverses all cuts.");
+        var cut=Label($"Cut silences of at least 0.5s below −35 dB, leaving 0.1s padding. Later clips on {c.Track} move earlier. Linked clips and sync-locked tracks follow. Undo reverses all cuts.");
         cut.Margin=new Thickness(0,17,0,10);DialogContent.Children.Add(cut);
         DialogContent.Children.Add(ActionButton("Remove silence",()=>Run("trim")));
     }
@@ -49,7 +49,7 @@ public partial class MainWindow
         Require(threshold is >=-65 and <=-15 && min is >=.2 and <=10,"Invalid silence settings.");
         Require(Regex.IsMatch(lang,"^(auto|[a-z]{2,3})$"),"Use auto or a language code such as en or ar.");
         var c=Doc.Find(id);
-        Require(c.Media!=null && Doc.Source(c.Media).Audio,"Select a clip with an audio stream.");
+        Require(!c.VideoOnly && c.Media!=null && Doc.Source(c.Media).Audio,"Select a clip with an audio stream.");
         Pause();
         speechStop?.Dispose();
         speechStop=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -67,7 +67,7 @@ public partial class MainWindow
         try
         {
             // Isolate this source clip, preserving speed and source trim, ignoring level and fades.
-            var p=new Project{Assets=[Doc.Source(c.Media)],Clips=[c with {Start=0,Gain=1,FadeIn=0,FadeOut=0}]};
+            var p=new Project{Assets=[Doc.Source(c.Media)],Clips=[c with {Start=0,Track="A1",Link=null,Gain=1,FadeIn=0,FadeOut=0}]};
             var args=Media.Graph(p,0,c.Length,360,false,true);
             args.AddRange(["-ar","16000","-ac","1","-c:a","pcm_s16le",wav]);
             await Media.Run(args,ct);
@@ -123,23 +123,13 @@ public partial class MainWindow
             else if(action=="trim" && items.Count>0)
             {
                 var next=Doc.Clone();
-                int removed=0,pos=c.Start;
-                next.Clips.Remove(c);
-                foreach(var cut in items.Append(new Segment(c.End,c.End,"")))
+                int removed=0;
+                foreach(var cut in items.OrderByDescending(x=>x.StartFrame))
                 {
-                    int length=cut.StartFrame-pos;
-                    if(length>0)
-                    {
-                        var fragment=c with {Id=pos==c.Start?c.Id:Id(), Start=pos-removed,Length=length, In=c.In+(pos-c.Start)*c.Speed/30,
-                            FadeIn=pos==c.Start?c.FadeIn:0,FadeOut=cut.StartFrame==c.End?c.FadeOut:0};
-                        fragment.ShiftKeys(c.Start-pos);
-                        if(pos!=c.Start)fragment.Transition="none";
-                        next.Clips.Add(fragment);
-                    }
-                    removed+=cut.EndFrame-cut.StartFrame;
-                    pos=cut.EndFrame;
+                    int count=cut.EndFrame-cut.StartFrame;
+                    next.RangeEdit([c.Track],"extract",cut.StartFrame,count);
+                    removed+=count;
                 }
-                foreach(var later in next.Clips.Where(t=>t.Track==c.Track && t.Start>=c.End))later.Start-=removed;
                 edit.Commit($"Removed {Sec(removed)} seconds of silence on {c.Track}",next);
             }
             else Status($"Audio analysis finished  ·  {items.Count} range(s) found");

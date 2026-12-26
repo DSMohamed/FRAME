@@ -32,16 +32,18 @@ public partial class MainWindow
                     c=p.Insert(Get(o,"assetId"),Opt(o,"track"),start,NumVal(o,"sourceSeconds")??0,len,NumVal(o,"speed")??1);break;
                 case "title":c=p.Title(Get(o,"text"),start??edit.Head,len??90);break;
                 case "update":c=p.Find(Get(o,"clipId"));break;
+                case "duplicate":changed.Add(p.Duplicate(p.Find(Get(o,"clipId"))).Id);continue;
                 case "split":changed.Add(p.Split(Get(o,"clipId"),o.GetProperty("startFrame").GetInt32()).Id);continue;
                 case "delete":p.Delete(Get(o,"clipId"),Flag(o,"ripple")??false);continue;
                 case "mute":
-                    string track=Get(o,"track");p.Muted.Remove(track);if(o.GetProperty("muted").GetBoolean())p.Muted.Add(track);continue;
+                    p.ManageTrack("mute",Get(o,"track"),enabled:Flag(o,"muted"));continue;
                 case "format":p.Ratio=Get(o,"ratio");continue;
                 case "remove_asset":
                     var src=p.Source(Get(o,"assetId"));
                     Require(!p.Clips.Any(x=>x.Media==src.Id),"Asset still in use.");p.Assets.Remove(src);continue;
                 default:throw new ArgumentException("Unknown operation.");
             }
+            var old=c with {};
             c.Track=Opt(o,"track")??c.Track;c.Start=start??c.Start;c.Length=len??c.Length;
             c.In=NumVal(o,"sourceSeconds")??c.In;c.Speed=NumVal(o,"speed")??c.Speed;
             c.Gain=NumVal(o,"gain")??c.Gain;c.Zoom=NumVal(o,"zoom")??c.Zoom;
@@ -51,7 +53,7 @@ public partial class MainWindow
             c.FadeIn=Int(o,"fadeIn")??c.FadeIn;c.FadeOut=Int(o,"fadeOut")??c.FadeOut;
             c.Text=Opt(o,"text")??c.Text;c.Color=Opt(o,"color")??c.Color;c.Size=Int(o,"size")??c.Size;
             c.Serif=Flag(o,"serif")??c.Serif;c.Backdrop=Flag(o,"backdrop")??c.Backdrop;
-            changed.Add(c.Id);
+            p.Match(c,old);changed.Add(c.Id);
         }
         edit.Commit($"MCP  ·  Applied {items.GetArrayLength()} edit(s)",p,changed.LastOrDefault());
         return Mcp.Text(new{edit.Revision,clipIds=changed,durationFrames=Doc.Duration});
@@ -67,7 +69,7 @@ public partial class MainWindow
         }
         PipeStatus.Text="MCP connected";
         if(tool=="frame_status")return Mcp.Text(new{edit.Revision,edit.Dirty,edit.FileName,edit.Selected,edit.CanUndo,edit.CanRedo,playing=playback.Playing,playhead=edit.Head,
-            fps=30,durationFrames=Doc.Duration,project=Doc,export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version="0.3.0"});
+            fps=30,durationFrames=Doc.Duration,project=Doc,source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version="0.4.0"});
         if(tool=="frame_motion_info")return MotionDetails(o);
         if(tool=="frame_track"&&Get(o,"action") is "reference" or "status" or "cancel")return await TrackCommand(o);
         if(tool=="frame_cancel_export")
@@ -100,6 +102,9 @@ public partial class MainWindow
         if(Int(o,"revision") is int expected)Require(expected==edit.Revision,"Revision changed. Refresh frame_status before editing.");
         switch(tool)
         {
+            case "frame_source":return SourceCommand(o);
+            case "frame_tracks":return TracksCommand(o);
+            case "frame_link":return LinkCommand(o);
             case "frame_precision":return PrecisionCommand(o);
             case "frame_track":return await TrackCommand(o);
             case "frame_motion":return MotionCommand(o.GetProperty("operations"));

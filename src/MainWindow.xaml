@@ -18,7 +18,7 @@
           </Canvas>
         </Viewbox>
         <TextBlock Text="FRAME" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-        <TextBlock Text="0.2" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
+        <TextBlock Text="0.4" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
         <Border Style="{StaticResource Separator}" Margin="19,0,12,0"/>
         <Button ToolTip="New project  ·  Ctrl+N" Click="NewClick"><f:Icon Kind="new"/></Button>
         <Button ToolTip="Open project  ·  Ctrl+O" Click="OpenClick"><f:Icon Kind="open"/></Button>
@@ -50,7 +50,7 @@
           <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
           <DockPanel Margin="15,0,12,0">
             <f:Icon Kind="media" Margin="0,0,9,0"/>
-            <TextBlock Text="Media" Style="{StaticResource Head}"/>
+            <TextBlock Text="Media" Style="{StaticResource Head}" ToolTip="Double-click an asset to open the Source monitor"/>
             <TextBlock x:Name="AssetCount" Style="{StaticResource Small}" Margin="8,1,0,0"/>
             <Button HorizontalAlignment="Right" Click="ImportClick" ToolTip="Import files  ·  Ctrl+I" Style="{StaticResource Quiet}" VerticalAlignment="Center" Padding="9,4">
               <StackPanel Orientation="Horizontal"><f:Icon Kind="import" Width="15" Margin="0,0,6,0"/><TextBlock Text="Import" FontSize="12"/></StackPanel>
@@ -71,9 +71,10 @@
       <Border Grid.Column="2" Style="{StaticResource Panel}">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/><RowDefinition Height="52"/></Grid.RowDefinitions>
+          <DockPanel Grid.RowSpan="3" Panel.ZIndex="5" x:Name="SourcePanel" Background="{StaticResource Surface}" Visibility="Collapsed" LastChildFill="True"/>
           <DockPanel Margin="16,0,10,0">
             <f:Icon Kind="monitor" Margin="0,0,9,0"/>
-            <TextBlock Text="Preview" Style="{StaticResource Head}"/>
+            <TextBlock Text="Program" Style="{StaticResource Head}"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
               <TextBlock Text="30 fps" Style="{StaticResource Small}" Margin="0,0,14,0"/>
               <Button x:Name="RatioButton" Style="{StaticResource Quiet}" VerticalAlignment="Center" ToolTip="Canvas aspect ratio" Click="RatioClick" Content="16:9" FontSize="12" Padding="12,3" MinHeight="26"/>
@@ -131,9 +132,10 @@
             <Button x:Name="TrashButton" Click="DeleteClick" ToolTip="Delete  ·  Del    /    Ripple delete  ·  Shift+Del"><f:Icon Kind="trash"/></Button>
             <Border Style="{StaticResource Separator}"/>
             <Button Click="TextClick" ToolTip="Insert title  ·  T"><StackPanel Orientation="Horizontal"><f:Icon Kind="text" Margin="0,0,5,0"/><TextBlock Text="Title" FontSize="12" VerticalAlignment="Center"/></StackPanel></Button>
+            <Button Click="TracksClick" Content="Tracks" FontSize="12" ToolTip="Manage sequence tracks and sync locks"/>
             <Button Click="PrecisionClick" Content="Edit" ToolTip="Precision edits and markers · Ctrl+J" FontSize="12"/>
             <Button Click="SpeechClick" x:Name="SpeechButton" ToolTip="Generate captions or remove silence in the selected clip" FontSize="12" Content="Speech"/>
-            <Button Click="TrackClick" x:Name="TrackingButton" ToolTip="Track an object in the selected video" FontSize="12" Content="Track"/>
+            <Button Click="TrackClick" x:Name="TrackingButton" ToolTip="Track an object in the selected video" FontSize="12" Content="Motion track"/>
             <Button Click="SnapClick" x:Name="SnapButton" Margin="6,0,0,0" ToolTip="Snap to edges and playhead  ·  N" Foreground="{StaticResource Accent}" Background="#392A29"><f:Icon Kind="snap"/></Button>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -143,7 +145,9 @@
             <Button Click="FitClick" ToolTip="Fit timeline  ·  \\"><f:Icon Kind="fit"/></Button>
           </StackPanel>
         </DockPanel>
-        <f:Timeline x:Name="TimelineView" Grid.Row="1" ClipToBounds="True" Focusable="True"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <f:Timeline x:Name="TimelineView" ClipToBounds="True" Focusable="True"/>
+        </ScrollViewer>
         <ScrollBar Grid.Row="2" Margin="119,0,7,1" Orientation="Horizontal" x:Name="HScroll" ValueChanged="Scrolled"/>
       </Grid>
     </Border>

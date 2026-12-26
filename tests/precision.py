@@ -81,7 +81,7 @@ try:
     print(call("launch"),flush=True)
     if state()["dirty"]:call("project",action="save",name=testname+"-recovered")
     call("project",action="example")
-    assert init['serverInfo']['version']=='0.3.0'
+    assert init['serverInfo']['version']=='0.4.0'
     call('project',action='new')
     a=call('import',paths=[str(next((APP/'Example').glob('01*.mp4')))])['assets'][0]['id']
     ids=call('edit',operations=[dict(op='add',assetId=a,sourceSeconds=.5,lengthFrames=30) for _ in range(3)])['clipIds']

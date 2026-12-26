@@ -39,7 +39,7 @@ public partial class MainWindow
             DialogContent.Children.Add(ActionButton("Keep tracking",()=>DismissClick(null,null),true));return;
         }
         if(edit.Active is not {Media:not null} c||!c.Track.StartsWith('V')||Doc.Source(c.Media).Kind!="video")
-        {Status("Select a video clip on V1 or V2 first.",true);return;}
+        {Status("Select a video clip on a video track first.",true);return;}
         int first=edit.Head>=c.Start&&edit.Head<c.End-1?edit.Head:c.Start;
         if(c.Length<2){Status("Choose at least two video frames.",true);return;}
         Dialog("Track an object");
@@ -76,7 +76,7 @@ public partial class MainWindow
             DialogContent.Children.Add(info);
             string mode="blur";
             var modes=new List<(string,string)>{("blur","Blur the object"),("label","Follow with a new label")};
-            modes.AddRange(Doc.Clips.Where(x=>x.Id!=c.Id&&x.Track is "V2" or "T"&&x.Start<=first&&x.End>first+1)
+            modes.AddRange(Doc.Clips.Where(x=>x.Id!=c.Id&&x.Track[0]!='A'&&x.Start<=first&&x.End>first+1)
                 .Select(x=>(x.Id,"Follow with "+x.Track+" · "+Doc.Label(x))));
             var settings=new UniformGridPanel(2){Margin=new Thickness(0,4,0,6)};
             var layout=new StackPanel();

@@ -28,7 +28,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         var area=SystemParameters.WorkArea;
         Width=Math.Min(1690,Math.Max(MinWidth,area.Width*.91));Height=Math.Min(1050,Math.Max(MinHeight,area.Height*.9));
-        TimelineView.Editor=edit;
+        TimelineView.Editor=edit;InitSource();
         TimelineView.SelectClip+=Select;
         TimelineView.Seek+=Seek;
         TimelineView.Feedback+=s=>Status(s);
@@ -57,7 +57,7 @@ public partial class MainWindow : Window
             bool wait=rendering||analyzing||tracking;
             if(wait){e.Cancel=true;IsEnabled=false;}
             exportStop?.Cancel();
-            lifetime.Cancel();playback.Stop();
+            lifetime.Cancel();playback.Stop();sourcePlayer.Stop();
             try{File.Delete(Storage.Recovery);}catch{}
             if(wait)
             {
@@ -136,6 +136,8 @@ public partial class MainWindow : Window
     void Refresh(string label)
     {
         Pause();
+        if(label.StartsWith("Opened "))SourceClose();
+        RefreshSource();TimelineView.MinHeight=29+34*Doc.Tracks.Length;
         ProjectLabel.Text=Doc.Name+(edit.Dirty?"  •":"");
         Title=Doc.Name+"  —  FRAME";
         RatioButton.Content=Doc.Ratio+"  ▾";
@@ -189,7 +191,7 @@ public partial class MainWindow : Window
     {
         if(Doc.Duration==0){Status("Add clips before playing.");return;}
         if(edit.Head>=Doc.Duration)edit.Head=0;
-        PlayIcon.Kind="pause";playback.Play(Doc,edit.Head,muted);
+        SourceClose();PlayIcon.Kind="pause";playback.Play(Doc,edit.Head,muted);
     }
     void PlayClick(object? s,RoutedEventArgs? e){if(playback.Playing)Pause();else Play();}
     void TogglePreview(object s,MouseButtonEventArgs e){if(e.ClickCount==2)FullClick(null,null);else PlayClick(null,null);}
@@ -197,7 +199,7 @@ public partial class MainWindow : Window
     void PrevClick(object? s,RoutedEventArgs? e){Seek(edit.Head-1);TimelineView.Follow();}
     void StartClick(object? s,RoutedEventArgs? e){Seek(0);TimelineView.Follow();}
     void EndClick(object? s,RoutedEventArgs? e){Seek(Doc.Duration);TimelineView.Follow();}
-    void MuteClick(object? s,RoutedEventArgs? e){muted=!muted;MuteIcon.Kind=muted?"mute":"audio";if(playback.Playing)Play();}
+    void MuteClick(object? s,RoutedEventArgs? e){muted=!muted;MuteIcon.Kind=muted?"mute":"audio";if(playback.Playing)Play();else if(sourcePlayer.Playing)SourceAction("play");}
     WindowState oldState;
     void FullClick(object? s,RoutedEventArgs? e)
     {
@@ -355,7 +357,7 @@ public partial class MainWindow : Window
             {
                 TimelineView.Thumbs[key]=image;
                 success=true;
-                if(key==asset.Id)RenderBin();
+                if(key==asset.Id){RenderBin();if(asset==LoadedAsset&&asset.Kind=="audio")sourceImage.Source=image;}
                 TimelineView.InvalidateVisual();
             }
         }
@@ -391,11 +393,11 @@ public partial class MainWindow : Window
             var add=new Button{Content=new Icon{Kind="new",Width=15},Padding=new Thickness(5),VerticalAlignment=VerticalAlignment.Center,ToolTip="Append to timeline"};
             add.Click+=(_,_)=>Try(()=>Append(a.Id));
             Grid.SetColumn(add,2);g.Children.Add(add);
-            var card=new Border{Child=g,Background=Brushes.Transparent,CornerRadius=new CornerRadius(7),Margin=new Thickness(0,0,0,4),ToolTip=a.Path+"\nDouble-click to append  ·  Drag onto a track  ·  Right-click to remove",Cursor=Cursors.Hand};
+            var card=new Border{Child=g,Background=Brushes.Transparent,CornerRadius=new CornerRadius(7),Margin=new Thickness(0,0,0,4),ToolTip=a.Path+"\nDouble-click for Source  ·  + to append  ·  Drag onto a track  ·  Right-click to remove",Cursor=Cursors.Hand};
             card.MouseEnter+=(_,_)=>card.Background=ColorOf("Line");card.MouseLeave+=(_,_)=>card.Background=Brushes.Transparent;
             Point? origin=null;
             card.MouseLeftButtonDown+=(_,e)=>{
-                if(e.ClickCount==2)Try(()=>Append(a.Id));
+                if(e.ClickCount==2)Try(()=>SourceOpen(a));
                 else origin=e.GetPosition(card);
             };
             card.MouseMove+=(_,e)=>{
@@ -426,8 +428,7 @@ public partial class MainWindow : Window
     });
     void CloneClick(object? s,RoutedEventArgs? e)=>Try(()=>{
         var c=Doc.Find(edit.Selected);
-        var next=c with {Id=Id(),Start=Doc.TrackEnd(c.Track)};
-        var p=Doc.Clone();p.Clips.Add(next);edit.Commit("Duplicated clip",p,next.Id);Seek(next.Start);TimelineView.Follow();
+        var p=Doc.Clone();var next=p.Duplicate(c);edit.Commit("Duplicated clip",p,next.Id);Seek(next.Start);TimelineView.Follow();
     });
     void DeleteClick(object? s,RoutedEventArgs? e)=>Try(()=>{
         bool ripple=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
@@ -438,6 +439,7 @@ public partial class MainWindow : Window
     void OnKey(object s,KeyEventArgs e)
     {
         bool ctrl=Keyboard.Modifiers.HasFlag(ModifierKeys.Control),shift=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if(!ctrl&&!Curtain.IsVisible&&!Cinema.IsVisible&&Keyboard.FocusedElement is not TextBox&&reel!=null&&SourceKey(e.Key)){e.Handled=true;return;}
         if(e.Key==Key.Escape)
         {
             if(Curtain.IsVisible)DismissClick(null,null);
@@ -460,7 +462,7 @@ public partial class MainWindow : Window
             case Key.Z when ctrl:UndoClick(null,null);break;
             case Key.J when ctrl:PrecisionClick(null,null);break;
             case Key.Up:case Key.Down:JumpEdit(e.Key==Key.Down,shift);break;
-            case Key.M when ctrl:Try(()=>Precision("marker",null,"V1",edit.Head,0,null,0,"Marker"));break;
+            case Key.M when ctrl:Try(()=>Precision("marker",null,Doc.DefaultTrack('V'),edit.Head,0,null,0,"Marker"));break;
             case Key.Space:PlayClick(null,null);break;
             case Key.Home:StartClick(null,null);break;
             case Key.End:EndClick(null,null);break;

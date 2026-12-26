@@ -87,7 +87,7 @@ sealed class Compositor : IDisposable
     {
         ct=token;doc=p;(w,h)=p.Dimensions(size);
         Surface=new Mat(h,w,MatType.CV_8UC4);
-        channels=new[]{"V1","V2","T"}.Where(t=>!p.Muted.Contains(t)).Select(t=>p.Clips.Where(c=>c.Track==t).OrderBy(c=>c.Start).ToArray()).ToArray();
+        channels=p.Tracks.Reverse().Where(t=>t[0]!='A'&&!p.Muted.Contains(t)).Select(t=>p.Clips.Where(c=>c.Track==t).OrderBy(c=>c.Start).ToArray()).ToArray();
     }
     public void Dispose(){foreach(var r in streams.Values)r.Dispose();Surface.Dispose();}
     static int Find(Clip[] clips,int frame)
