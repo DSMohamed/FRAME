@@ -15,7 +15,7 @@
     <ApplicationIcon>FRAME.ico</ApplicationIcon>
     <AssemblyName>FRAME</AssemblyName>
     <RootNamespace>Frame</RootNamespace>
-    <Version>0.8.1</Version>
+    <Version>0.8.2</Version>
     <Authors>DSMohamed</Authors>
     <Copyright>Copyright (c) 2026 DSMohamed</Copyright>
     <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>

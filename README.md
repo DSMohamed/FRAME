@@ -1,4 +1,4 @@
-# FRAME • Video Studio 0.8.1
+# FRAME • Video Studio 0.8.2
 
 [Release history](CHANGELOG.md) · [Feature comparison](COMPARISON.md) · [MPL 2.0](LICENSE) · [Licensing and dependencies](LICENSING.md)
 
@@ -6,15 +6,21 @@
 
 [Roadmap](ROADMAP.md) · [Feature matrix](FEATURE_MATRIX.md) · [MCP coverage](MCP_COVERAGE.md) · [Performance](PERFORMANCE.md)
 
-## v0.8.1 installation and licensing
+## v0.8.2 installation and licensing
 
 Original FRAME code is licensed under Mozilla Public License 2.0 starting with v0.6.0. Releases through v0.5.0 retain their MIT terms. See [LICENSING.md](LICENSING.md) for the source link, legacy notices, examples, third-party terms and distribution process.
 
-GitHub releases contain source. Build on Windows x64 with Visual Studio C++ tools, the Windows SDK and PowerShell. Run `./bootstrap.ps1` in a fresh checkout to prepare dependencies, install FFmpeg in your Windows profile and build the editor. The executable is under `outputs/v0.8.1`. New saves use schema 7. Keep backups before editing older projects.
+GitHub releases contain source. Build on Windows x64 with Visual Studio C++ tools, the Windows SDK and PowerShell. Run `./bootstrap.ps1` in a fresh checkout to prepare dependencies, install FFmpeg in your Windows profile and build the editor. The executable is under `outputs/v0.8.2`. New saves use schema 7. Keep backups before editing older projects.
 
-FFmpeg and ffprobe run as external tools. For an existing v0.8.1 build copied to a new Windows account, run `./Install-FFmpeg.ps1` from its folder once. Use `./Install-FFmpeg.ps1 -VerifyOnly` to check files and vendor notices offline. Neither FRAME nor its MCP server downloads media tools on launch. Older application folders and their bundled tools remain independent.
+FFmpeg and ffprobe run as external tools. For an existing v0.8.2 build copied to a new Windows account, run `./Install-FFmpeg.ps1` from its folder once. Use `./Install-FFmpeg.ps1 -VerifyOnly` to check files and vendor notices offline. Neither FRAME nor its MCP server downloads media tools on launch. Older application folders and their bundled tools remain independent.
 
 In the desktop app, press **F1** and select **Licenses and source**. MCP clients can call `frame_licenses` even before the desktop app opens.
+
+## Recovery after interruption
+
+Unsaved project changes are written beside the executable under `Studio/Recovery.frame`. The preceding version is kept as `Studio/Recovery.previous.frame`. After an unexpected exit, open the same build. FRAME restores the current valid snapshot or falls back to the previous one and opens the project as unsaved. Use **Save as** and check the last edit, especially if the previous snapshot was used. Unreadable files are moved to `Studio/Projects/Recovery-*.frame` for inspection when possible. If that move fails, autosave is blocked to protect the unreadable file. Save a separate copy before closing.
+
+A save or a clean discard clears both snapshots. Recovery restores project data, including the active nested timeline. It does not recover media files, the undo stack, playback position or running jobs. Keep independent backups. MCP clients can inspect `frame_status.recovery` for `source` (none, current or previous), `current`, `previous`, `blocked` and `error`.
 
 ## Media management and multicam
 
@@ -26,7 +32,7 @@ Missing files appear as **Offline**. Right-click a card and choose **Relink orig
 
 ### Proxies
 
-Right-click an online video and choose a 640, 960 or 1280 pixel maximum long edge, or attach a local proxy. Generated H.264 MP4 files live under **Studio/Proxies**. FRAME checks duration, image shape and required audio. Apply a bin filter and reopen the menu to generate missing 960-pixel proxies for up to 256 visible online videos. One batch runs at a time in selection order. You can edit and move assets between bins while encoding. The batch attaches together in one undo step. Opening another project cancels it. Removing or replacing a target prevents attachment. The bin menu shows progress and cancellation. Undo and detach leave files on disk. Back up media and proxies separately from the project.
+Right-click an online video and choose a 640, 960 or 1280 pixel maximum long edge, or attach a local proxy. Generated H.264 MP4 files live under **Studio/Proxies**. FRAME checks duration, image shape and required audio. Apply a bin filter and reopen the menu to generate missing 960-pixel proxies for up to 256 visible online videos. One batch runs at a time in selection order. You can edit and move assets between bins while encoding. The batch attaches together in one undo step. Opening another project cancels it. Removing or replacing a target prevents attachment. The bin menu shows progress and cancellation. If a batch fails or is cancelled, repair the source and reopen **Media bins → Retry**. This restarts the entire batch with the same IDs and size. A new batch or project replaces the retry information. No retry queue survives an app restart. Undo and detach leave files on disk. Back up media and proxies separately from the project.
 
 Switch between proxy and original previews in the bin menu. Missing proxies fall back to the original. An attached proxy can keep a shot visible when its original goes offline. Without either file, FRAME skips that layer and keeps its time slot. **Export always uses originals** and stops if an audible or visible source is unavailable. Thumbnails, speech and tracking require original media. Check a proxy against its original before relying on its sync.
 
@@ -42,9 +48,11 @@ Under **Sequences → Nest timeline clips**, select clips and a destination vide
 
 Choose **Sequences → Create multicam**. Pick 2–8 videos in import order. Enter how many source frames to skip on each camera to reach a common event. Use sequence frames, including for mixed-rate footage. Choose a master audio angle, or 0 for silence. FRAME starts on camera 1 and uses the shortest remaining duration. The audio is an independent continuous clip, so move it separately or nest it with the picture.
 
-Select a camera segment and click **Multicam** in the Inspector for synchronized stills. Click an angle to cut at the playhead or check **Replace the whole segment** to change an existing shot. **1–8** cut directly on the selected segment. Playback restarts after a keyboard cut. **Flatten** retains the chosen picture and removes the other angle choices on that segment. Choose **Play live grid** for moving tiles and Program audio. The grid targets 12 updates per second with 240 × 136 tiles, follows the Program clock and skips late frames. Cuts use the displayed tile time and restart decoding on the new segment. Pause for stills or close to return to the timeline. A live session ends at the selected segment boundary.
+Select a camera segment and click **Multicam** in the Inspector for synchronized stills. Click an angle to cut at the playhead or check **Replace the whole segment** to change an existing shot. **1–8** cut directly on the selected segment. Outside the grid, keyboard cuts restart playback. **Flatten** retains the chosen picture and removes the other angle choices on that segment. Choose **Play live grid** for moving tiles and Program audio. The grid targets 12 updates per second with 240 × 136 tiles, follows the Program clock and skips late frames. While the grid is playing, cutting at the displayed tile time keeps the camera decoder, Program clock and audio running. The background monitor follows the selected raw camera tile after a cut. Close the grid to see the full composite. An explicit cut at a different frame ends the grid. Pause for stills or close to return to the timeline. A live session ends at the selected segment boundary.
 
 For automatic alignment, check the original videos and choose **Sync checked cameras by audio**. Review the returned skips before creating the edit. FRAME compares the first 30 seconds against camera 1 within ±10 seconds, using at least one second and half the shorter analysis window as overlap. It rounds offsets to sequence frames. Silence, repetitive sound, different mixes or long delays can prevent a reliable match. Use manual offsets in that case. Sync does not correct clock drift.
+
+For shoots with at least 20 seconds of common footage, use **Check drift over 20+ seconds** after setting offsets. The editor compares each camera with camera 1 in the first and last ten seconds of the shared range. A positive change means the event appears later in that camera by the reported amount at the end. A constant offset can produce zero change even if the cameras start out of sync. The check measures the change in delay and leaves timing untouched. Weak or repetitive audio can prevent a reading.
 
 ![Three synchronized camera views and an edited timeline](docs/multicam.png)
 
@@ -79,7 +87,7 @@ Double-click a video in Media to view the original on the left and your edit on 
 
 Open **Edit** on the timeline toolbar or press **Ctrl+J**. Pick a tool from the top menu. Offsets are signed frame counts. Roll changes the shared cut, slide moves the middle clip and adjusts both neighbors, slip changes only the source in-point, and ripple changes the selected clip’s end and shifts later clips on its track. Stretch preserves source duration by changing speed. Insert makes room, overwrite replaces the destination range, lift leaves a gap and extract closes it. The target, its linked clips and any applicable sync locks determine which tracks change. Existing media bounds and overlap checks apply.
 
-**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. FRAME 0.8.1 reads schemas 1–7 and saves schema 7. Schemas 1–4 open at 30 fps with a 1080-pixel short edge. Each of schemas 5 and 6 retains its sequence settings. Earlier versions cannot open schema 7 saves.
+**Ctrl+M** adds a marker. Use Edit to name or remove one. Up and Down jump between cuts. Shift+Up and Shift+Down jump between markers. Markers are fixed in timeline time. Save older projects as new copies. FRAME 0.8.2 reads schemas 1–7 and saves schema 7. Schemas 1–4 open at 30 fps with a 1080-pixel short edge. Each of schemas 5 and 6 retains its sequence settings. FRAME 0.8.1 also reads schema 7. Versions through 0.8.0 cannot open schema 7 saves.
 
 MCP exposes these edits through **frame_precision**. Use frame_status to read project.markers, frame_transport to seek and frame_history to undo. All v0.2 tools remain available.
 
@@ -115,7 +123,7 @@ Tracking uses local OpenCV template matching, with bounded scale changes. It wor
 5. In **Inspector**, adjust scale, position, color, volume, speed or fades. Click a number to type an exact value and press **Enter**. Use **Edit in-point and duration** for precise timing in seconds. Leave extra space after a clip before slowing it down.
 6. Use **T** to add a title at the playhead. Select it to change the words, font, color, size, background or placement. Click **Apply text** after typing.
 7. Choose the aspect ratio above the preview. Landscape, portrait, square and 4∶5 are supported. Clips fit inside the canvas by default. Increase Scale to fill it.
-8. Save with **Ctrl+S**. A project stores references to original files. Keep source media at the same paths. The app keeps a recovery copy of unsaved changes and one session of undo history.
+8. Save with **Ctrl+S**. A project stores references to original files. Keep source media at the same paths. The app keeps two generations of unsaved edits and one session of undo history.
 9. Use **Ctrl+E** to render an MP4 with H.264 video and stereo AAC audio. NVIDIA NVENC uses your graphics card. CPU x264 is available as a fallback. Click the progress button to cancel.
 
 ## Speech
@@ -148,10 +156,10 @@ Click the eye or audio symbol beside a track to disable that track for both play
 
 The stdio server is built into the executable. It connects to the desktop app via a Windows named pipe for the current account. It does not start a web server. The server can read local media that a client requests, return frames and transcripts, modify the open timeline and create files. Use it with trusted clients. Speech processing and rendering are local. When using an AI client, any preview images, paths or transcript text requested by that client can be sent to the client's model.
 
-For this installation the executable is `E:\FRAME\outputs\v0.8.1\FRAME.exe`. If registering it on another machine, change the path as needed.
+For this installation the executable is `E:\FRAME\outputs\v0.8.2\FRAME.exe`. If registering it on another machine, change the path as needed.
 
 ```powershell
-codex mcp add frame -- "E:\FRAME\outputs\v0.8.1\FRAME.exe" --mcp
+codex mcp add frame -- "E:\FRAME\outputs\v0.8.2\FRAME.exe" --mcp
 codex mcp get frame
 ```
 
@@ -168,9 +176,9 @@ Try asking Codex to “Use FRAME to inspect my current timeline. Show me frames 
 | frame_import | Probe local media and optionally append it |
 | frame_bins | Organize and filter the media library |
 | frame_relink | Inspect offline assets, replace a file or match a folder |
-| frame_proxy | Generate, attach, detach or toggle proxies and inspect or cancel a job |
+| frame_proxy | Generate, retry, attach, detach or toggle proxies and inspect or cancel a job |
 | frame_nest | Create, edit, place, resize and unpack child timelines |
-| frame_multicam | Sync, group cameras, monitor live or preview angles, cut, switch and flatten |
+| frame_multicam | Sync, measure drift, group cameras, monitor live or preview angles, cut, switch and flatten |
 | frame_engine | Inspect GPU, cache and playback counters, configure rendering, warm a playback range, cancel warming or clear the cache |
 | frame_sequence | Inspect settings, change frame rate, ratio and default export size or match a video |
 | frame_monitors | Switch layout and focus or request Source and Program PNGs together |
@@ -251,6 +259,8 @@ Use `frame_status` to read `revision`, `library`, `proxyJob` and `project.editin
 | `frame_proxy` | `{"action":"generate","assetId":"a","maxEdge":960}` |
 | `frame_proxy` | `{"action":"generate","assetIds":["a","b"],"maxEdge":640}` |
 | `frame_proxy` | `{"action":"status"}` |
+| `frame_proxy` | `{"action":"retry"}` |
+| `frame_multicam` | `{"action":"drift","angles":[{"assetId":"a"},{"assetId":"b","offsetFrames":5}]}` |
 | `frame_proxy` | `{"action":"enable","enabled":true}` |
 | `frame_multicam` | `{"action":"sync","angles":[{"assetId":"a"},{"assetId":"b"}]}` |
 | `frame_multicam` | `{"action":"create","angles":[{"assetId":"a"},{"assetId":"b","offsetFrames":8}],"angle":1,"audioAngle":1,"track":"V1","audioTrack":"A1","startFrame":0,"lengthFrames":120}` |
@@ -266,8 +276,8 @@ Use `frame_status` to read `revision`, `library`, `proxyJob` and `project.editin
 | `frame_nest` | `{"action":"place","nestId":"child1","startFrame":180,"track":"V2"}` |
 
 - `frame_bins` also accepts list, rename and delete. Select uses optional search and a bin ID, loose, offline or no filter. Omit binId on move to unfile. Omit parentId on reparent to move to the root. `frame_relink` status lists online and proxy availability.
-- Poll `frame_proxy` until job.state is complete, cancelled or error. The job includes queue, prepared count, current assetId and overall progress. Cancel stops the batch. Attach takes assetId and path. Detach takes assetId. The job describes the last generation. Check report.assets for current routing.
-- `frame_multicam` list returns segment IDs. Sync returns angles and scores without editing. Pass the returned angles to create. Live opens the desktop grid. Poll liveStatus until presented is positive, then request liveFrame for the labelled time and a PNG mosaic. Cut without startFrame uses the displayed frame. Refresh the segment ID and revision after every cut. Stop closes the grid and pauses playback. Close it before unrelated edits. Preview returns labeled PNGs. Cut returns the right segment ID. Switch takes clipId and angle. Flatten takes clipId.
+- Poll `frame_proxy` until job.state is complete, cancelled or error. Retry takes no target or size arguments. Check job.canRetry first. The job includes maxEdge, queue, prepared count, current assetId and overall progress. Cancel stops the batch. Attach takes assetId and path. Detach takes assetId. The job describes the last generation. Check report.assets for current routing.
+- `frame_multicam` list returns segment IDs. Sync returns angles and scores without editing. Pass the returned angles to create or drift. Drift returns reference and readings with assetId, startMs, endMs, changeMs and score. A change is measured relative to camera 1 after offsets. Live opens the desktop grid. Poll liveStatus until presented is positive, then request liveFrame for the labelled time and a PNG mosaic. LiveStatus reports the selected angle, cuts, presented and skipped grid frames. Cut without startFrame uses the displayed frame. Refresh the segment ID and revision after every cut. Stop closes the grid and pauses playback. Close it before unrelated edits. Preview returns labeled PNGs. Cut returns the right segment ID. Switch takes clipId and angle. Flatten takes clipId.
 - `frame_nest` list returns child IDs and placements. Rename and resize take nestId with name or lengthFrames. Unpack takes clipId. Remove takes an unused nestId. During child edits project.clips is the active child, project.parent holds the main timeline, project.nestPath lists earlier child IDs, and the child's stored slot holds the outer markers until close.
 
 ### Sequence and monitor commands
@@ -307,17 +317,20 @@ MCP saves and exports use new names under **Studio/Projects** and **Studio/Expor
 Building the renderer requires Visual Studio C++ x64 build tools and a Windows SDK with FXC. Source and scripts live in the project root. From the project root, run `./build.ps1` for the debug build and `./build.ps1 -Publish` to refresh the portable release with the editor and MCP server closed. The local SDK is in tools/dotnet. On a clean checkout, `./bootstrap.ps1` downloads pinned dependencies, restores NuGet packages and generates the sample media. Use a fresh disposable test folder under work. The tests drive the desktop over stdio and save test projects and renders. Keep them separate from your editing session.
 
 ```powershell
-Copy-Item outputs/v0.8.1 work/qa081 -Recurse
-python tests/licensing.py qa081
-python tests/library.py qa081
-python tests/engine.py qa081
-python tests/sequence.py qa081
-python tests/precision.py qa081
-python tests/integration.py qa081
-python tests/motion.py qa081
+Copy-Item outputs/v0.8.2 work/qa082 -Recurse
+python tests/licensing.py qa082
+python tests/library.py qa082
+python tests/stability.py qa082
+python tests/engine.py qa082
+python tests/sequence.py qa082
+python tests/precision.py qa082
+python tests/integration.py qa082
+python tests/motion.py qa082
 ```
 
-Use `python tests/benchmark.py qa081` for the Adrift preview and 1080p/4K NVENC export benchmark on compatible NVIDIA hardware. The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
+The stability suite creates another disposable copy in work, forces two exits of that test desktop and uses only generated media. It never targets the installed editor.
+
+Use `python tests/benchmark.py qa082` for the Adrift preview and 1080p/4K NVENC export benchmark on compatible NVIDIA hardware. The optional speech checks require a prepared work/voice.wav fixture. The debug-only `--ui-test` uses the sample projects and writes captures to Studio/tests under the debug build. Run it in an isolated build.
 
 ## Components
 

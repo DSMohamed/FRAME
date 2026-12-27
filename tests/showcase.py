@@ -3,7 +3,7 @@
 import base64, json, os, pathlib, subprocess as sp, sys, time, uuid, math
 from array import array
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "debug081")).resolve()
+APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "debug082")).resolve()
 assert APP.parent == ROOT / "work"
 from media_tools import ff, probe
 testname = "Test-" + uuid.uuid4().hex[:7]

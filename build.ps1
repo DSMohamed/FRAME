@@ -26,13 +26,13 @@ if (!$vs) {
   } | Select-Object -First 1
 }
 if (!$vs) {throw 'Visual Studio x64 C++ build tools are required.'}
-$native=Join-Path $ProjectRoot 'work\native081'
+$native=Join-Path $ProjectRoot 'work\native082'
 New-Item -ItemType Directory -Force $native | Out-Null
 & "$PSScriptRoot\native\build.cmd" "$vs\VC\Auxiliary\Build\vcvars64.bat" $native
 if ($LASTEXITCODE) {throw 'Native renderer build failed. Check MSVC and Windows SDK (fxc.exe).'}
-$dest='work\debug081'
+$dest='work\debug082'
 if($Publish) {
-  $dest='outputs\v0.8.1'
+  $dest='outputs\v0.8.2'
   & $dotnet publish $ProjectFile -c Release --no-restore -o $dest
 } else {
   & $dotnet build $ProjectFile --no-restore -o $dest --self-contained false -p:PublishSingleFile=false

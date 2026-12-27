@@ -12,9 +12,9 @@ import tempfile
 from media_tools import ff, probe
 
 root = Path(__file__).resolve().parents[1]
-app = (root / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa081")).resolve()
+app = (root / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa082")).resolve()
 assert app.parent == root / "work"
-version = "0.8.1"
+version = "0.8.2"
 os.environ["DOTNET_ROOT"] = str(root / "tools" / "dotnet")
 
 def digest(path):

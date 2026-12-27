@@ -73,6 +73,13 @@ public partial class MainWindow
             var next=GridCut(o.GetProperty("angle").GetInt32(),Int(o,"startFrame"));
             return Mcp.Text(new{edit.Revision,clipId=next.Id,grid=GridInfo()});
         }
+        if(op=="drift"){
+            int rev=edit.Revision;
+            var angles=o.GetProperty("angles").EnumerateArray().Select(a=>new Camera(Get(a,"assetId"),Int(a,"offsetFrames")??0)).ToArray();
+            var readings=await CameraSync.Drift(Doc,angles,lifetime.Token);
+            Require(edit.Revision==rev,"Project changed during analysis.");
+            return Mcp.Text(new{revision=rev,reference=angles[0].AssetId,readings});
+        }
         if(op=="sync"){
             int rev=edit.Revision;
             var ids=o.GetProperty("angles").EnumerateArray().Select(a=>Get(a,"assetId")).ToArray();

@@ -19,16 +19,24 @@ public partial class MainWindow
     CancellationTokenSource? gridStop;
     Clip? gridClip;
     int gridFrame,gridCount,gridRevision;
+    bool cuttingLive;
+    int gridCuts,gridSkipped;
+    Action? highlightAngle;
     string gridState="closed",gridError="";
     BitmapSource? gridImage;
     object GridInfo()=>new{state=gridState,error=gridError,clipId=gridClip?.Id,frame=gridFrame,
-        presented=gridCount,revision=gridClip==null?edit.Revision:gridRevision,rate=GridRate};
+        presented=gridCount,skipped=gridSkipped,cuts=gridCuts,
+        angle=gridClip==null?0:Array.FindIndex(gridClip.Angles,a=>a.AssetId==gridClip.Media)+1,
+        revision=gridClip==null?edit.Revision:gridRevision,rate=GridRate};
     void CloseGrid()
     {
         if(gridClip==null)return;
+        bool refresh=gridCuts>0;
+        highlightAngle=null;
         gridStop?.Cancel();
         gridStop=null;gridClip=null;gridImage=null;gridState="closed";gridError="";
         Pause();
+        if(refresh&&!closing)playback.Seek(Doc,edit.Head,true);
     }
     object ReadGrid()
     {
@@ -45,15 +53,24 @@ public partial class MainWindow
     {
         var c=gridClip??throw new ArgumentException("Open a camera grid first.");
         Require(gridRevision==edit.Revision,"Sequence changed. Reopen the grid.");
-        bool resume=gridState=="playing";
+        Require(gridState is "playing" or "still" or "ended","Wait for a displayed camera frame.");
+        bool continuous=gridState=="playing"&&playback.Playing&&(!at.HasValue||at==gridFrame);
         var p=Doc.Clone();
         int frame=at??gridFrame;
         var next=p.SwitchCamera(p.Find(c.Id),angle,frame,true);
-        p.Validate();
-        DismissClick(null,null);
-        edit.Head=frame;
-        edit.Commit("Cut to camera "+angle,p,next.Id);
-        if(resume)CameraGrid(next,true,frame);
+        if(!continuous){
+            p.Validate();
+            DismissClick(null,null);
+            edit.Head=frame;
+        }
+        // Only picture changes. Preserve the Program audio clock and the angle decoder.
+        cuttingLive=continuous;
+        try{edit.Commit("Cut to camera "+angle,p,next.Id);}
+        finally{cuttingLive=false;}
+        if(continuous){
+            gridClip=next;gridRevision=edit.Revision;gridCuts++;
+            highlightAngle?.Invoke();
+        }
         return next;
     }
     // One bounded raw stream for all angles. Program playback owns the clock and audio.
@@ -98,12 +115,14 @@ public partial class MainWindow
                 while(playback.Playing&&edit.Head<frame)await Task.Delay(8,ct);
                 ct.ThrowIfCancellationRequested();
                 if(!playback.Playing||edit.Head>=c.End)break;
-                if(i>0&&frame+p.Fps/GridRate<edit.Head)continue;
+                if(i>0&&frame+p.Fps/GridRate<edit.Head){gridSkipped++;continue;}
                 var image=BitmapSource.Create(w,h,96,96,PixelFormats.Bgra32,null,pixels,w*4);
                 image.Freeze();
                 for(int j=0;j<tiles.Count;j++)
                     tiles[j].Source=new CroppedBitmap(image,new Int32Rect(j%columns*TileWidth,j/columns*TileHeight,TileWidth,TileHeight));
                 gridImage=image;gridFrame=frame;gridCount++;
+                if(gridCuts>0&&gridClip!=null)
+                    Monitor.Source=tiles[Array.FindIndex(gridClip.Angles,a=>a.AssetId==gridClip.Media)].Source;
                 DialogTitle.Text="Live cameras   /   "+p.TC(frame);
             }
             while(playback.Playing&&edit.Head<c.End-1)await Task.Delay(8,ct);

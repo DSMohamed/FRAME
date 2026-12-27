@@ -9,7 +9,8 @@ FRAME 1.0 aims to let a Windows editor finish a professional project end to end,
 | Milestone | Work | Evidence needed to move on |
 | --- | --- | --- |
 | 0.8.1 | Bin trees, recursive relink, proxy batches, nested editing, audio sync and live angle cuts | Reopen an edit inside a child, check original-only export, reject cycles and ambiguous matches, verify live cuts and undo through MCP |
-| 0.8.x | Hardening | Stress 8 cameras with varied source rates, long projects and missing volumes. Test forced recovery, audio drift, proxy retry and timing after cuts |
+| 0.8.2 | Recovery and continuity | Force two test desktop exits, recover a damaged snapshot, retry a failed batch, measure drift and switch eight mixed-rate angles with the grid clock running |
+| 0.8.x | Longer stress trials | Run sustained HD and 4K multicam sessions, verify recorded audio output, test drive reconnection during encoding and interrupted exports, and measure memory over long edits |
 | 0.9 | Timeline and trim | Independent edit locks, selection groups, J/L cuts, time remapping, fractional rates and custom raster sizes. Check frame and sample boundaries |
 | 0.10 | Playback and render engine | GPU decode, disk previews and effect coverage. Measure playback gaps and CPU fallback on HD and 4K sources |
 | 0.11 | Color | Scopes, curves, LUTs, input transforms, secondaries and HDR. Compare measured patches and export tags |

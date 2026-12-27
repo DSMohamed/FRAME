@@ -59,6 +59,10 @@ public partial class MainWindow
         AddDialog(ActionButton(Doc.UseProxies?"Proxy previews on   ·   Switch to originals":"Original previews   ·   Enable proxies",
             ()=>RunMedia(()=>ProxyCommand(Args(new{action="enable",enabled=!Doc.UseProxies})))));
         if(proxyBusy)AddDialog(ActionButton($"Cancel proxy   ·   {proxyProgress:P0}",()=>proxyStop?.Cancel()));
+        if(CanRetryProxy){
+            AddDialog(Label(proxyError));
+            AddDialog(ActionButton($"Retry {proxyQueue.Length} proxies · {proxyEdge}px",()=>RunMedia(()=>ProxyCommand(Args(new{action="retry"})))));
+        }
         var pending=Doc.Assets.Where(a=>VisibleAsset(a)&&a.Kind=="video"&&a.Online&&!a.ProxyReady).Take(256).Select(a=>a.Id).ToArray();
         if(!proxyBusy&&pending.Length>0)AddDialog(ActionButton($"Generate missing proxies · {pending.Length} visible · 960",()=>
             RunMedia(()=>ProxyCommand(Args(new{action="generate",assetIds=pending})))));
@@ -192,6 +196,18 @@ public partial class MainWindow
             }catch(Exception ex){match.Text=ex.Message;}
         }
         AddDialog(ActionButton("Sync checked cameras by audio",Sync));
+        async void Drift(){
+            int revision=edit.Revision;
+            Camera[] Picks()=>rows.Where(r=>r.Pick.IsChecked==true).Select(r=>new Camera(r.Video.Id,int.Parse(r.Offset.Text))).ToArray();
+            try{
+                var cameras=Picks();
+                match.Text="Checking shared sound at the start and end…";
+                var result=await CameraSync.Drift(Doc,cameras,lifetime.Token);
+                Require(revision==edit.Revision&&cameras.SequenceEqual(Picks()),"Cameras changed. Check drift again.");
+                match.Text="Change in delay vs camera 1   ·   "+string.Join("   /   ",result.Select((r,i)=>$"Cam {i+2}   {r.ChangeMs:+0;-0;0} ms"));
+            }catch(Exception ex){match.Text=ex.Message;}
+        }
+        AddDialog(ActionButton("Check drift over 20+ seconds",Drift));
         AddDialog(match);
         var mic=Field("Master audio   ·   Camera number or 0 for silent","0");
         AddDialog(Label("Video and continuous audio destinations"));
@@ -215,7 +231,7 @@ public partial class MainWindow
     {
         int at=start??Math.Clamp(edit.Head,clip.Start,clip.End-1);
         Dialog("Multicam   /   "+Doc.TC(at));
-        gridFrame=at;gridClip=clip;gridRevision=edit.Revision;gridCount=0;gridError="";
+        gridFrame=at;gridClip=clip;gridRevision=edit.Revision;gridCount=gridSkipped=gridCuts=0;gridError="";
         gridState=live?"starting":"still";
         using var session=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         gridStop=session;
@@ -225,7 +241,7 @@ public partial class MainWindow
         var whole=new CheckBox{Content="Replace the whole segment",Foreground=ColorOf("Ink"),Margin=new Thickness(0,8,0,8)};
         var note=Label("Click a camera or press 1–8 to cut. The highlighted camera is on air.");
         AddDialog(note);AddDialog(grid);
-        AddDialog(ActionButton(live?"Pause on displayed frame":"▶   Play live grid",()=>CameraGrid(clip,!live,gridFrame),true));
+        AddDialog(ActionButton(live?"Pause on displayed frame":"▶   Play live grid",()=>CameraGrid(gridClip??clip,!live,gridFrame),true));
         if(!live){
             AddDialog(whole);
             AddDialog(ActionButton("Flatten to current camera",()=>RunMedia(()=>CameraCommand(Args(new{action="flatten",clipId=clip.Id})))));
@@ -244,11 +260,17 @@ public partial class MainWindow
                     Require(gridRevision==edit.Revision,"Reopen the grid after edits.");
                     if(whole.IsChecked==true)RunMedia(()=>CameraCommand(Args(new{action="switch",clipId=clip.Id,angle})));
                     else GridCut(angle);
-                },a.Id==clip.Media);
-                if(a.Id==clip.Media){
-                    button.Background=ColorOf("Base");button.Foreground=ColorOf("Accent");
-                    button.BorderThickness=new Thickness(2);button.BorderBrush=ColorOf("Accent");
+                });
+                void Highlight(){
+                    bool selected=a.Id==gridClip?.Media;
+                    button.Background=ColorOf(selected?"Base":"Surface");
+                    button.Foreground=ColorOf(selected?"Accent":"Ink");
+                    button.BorderThickness=new Thickness(selected?2:1);
+                    button.BorderBrush=ColorOf(selected?"Accent":"Line");
+                    if(selected&&gridCuts>0)Monitor.Source=image.Source;
                 }
+                highlightAngle+=Highlight;
+                Highlight();
                 button.Content=stack;button.Height=168;button.Padding=new Thickness(4);button.Margin=new Thickness(3);
                 grid.Children.Add(button);
                 if(live)continue;

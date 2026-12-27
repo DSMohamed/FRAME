@@ -20,10 +20,14 @@ public static class Format
         Require(new DriveInfo(Path.GetPathRoot(full)!).DriveType is DriveType.Fixed or DriveType.Removable or DriveType.Ram, "Use a local file.");
         return full;
     }
-    public static void Atomic(string path, string contents, bool overwrite = true)
+    public static void Atomic(string path, string contents, bool overwrite = true, string? backup = null)
     {
         var tmp = path + "." + Id() + ".tmp";
-        try { File.WriteAllText(tmp, contents); File.Move(tmp, path, overwrite); }
+        try {
+            File.WriteAllText(tmp, contents);
+            if(backup!=null&&File.Exists(path))File.Replace(tmp,path,backup);
+            else File.Move(tmp,path,overwrite);
+        }
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
 }

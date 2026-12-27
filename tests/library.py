@@ -4,7 +4,7 @@ import base64, json, os, pathlib, subprocess as sp, sys, time, uuid
 from media_tools import ff, probe
 
 root = pathlib.Path(__file__).resolve().parents[1]
-app = (root/"work"/(sys.argv[1] if len(sys.argv)>1 else "qa081")).resolve()
+app = (root/"work"/(sys.argv[1] if len(sys.argv)>1 else "qa082")).resolve()
 assert app.parent == root/"work"
 os.environ["DOTNET_ROOT"]=str(root/"tools"/"dotnet")
 name="Media-"+uuid.uuid4().hex[:8]

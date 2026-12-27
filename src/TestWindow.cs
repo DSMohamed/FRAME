@@ -89,7 +89,7 @@ public partial class MainWindow
             Log("Done");
         }
         catch(Exception ex){Log(ex.ToString());}
-        finally{closing=true;playback.Stop();lifetime.Cancel();File.Delete(Storage.Recovery);Close();}
+        finally{closing=true;playback.Stop();lifetime.Cancel();ClearRecovery();Close();}
     }
 }
 #endif

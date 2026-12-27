@@ -45,7 +45,7 @@ public partial class MainWindow : Window
             ToStart.Visibility=ToEnd.Visibility=width>470?Visibility.Visible:Visibility.Collapsed;
         };
         playback.FrameReady+=(image,f)=>{
-            Monitor.Source=image;
+            if(gridClip==null||gridCuts==0)Monitor.Source=image;
             if(playback.Playing){edit.Head=f;Clock(true);}
         };
         playback.Error+=s=>Status(s,true);
@@ -63,7 +63,7 @@ public partial class MainWindow : Window
             if(wait){e.Cancel=true;IsEnabled=false;}
             exportStop?.Cancel();
             StopWarm();lifetime.Cancel();playback.Stop();sourcePlayer.Stop();
-            try{File.Delete(Storage.Recovery);}catch{}
+            try{ClearRecovery();}catch{}
             if(wait)
             {
                 await Task.Yield();
@@ -78,21 +78,17 @@ public partial class MainWindow : Window
         string? requested=command.FirstOrDefault(s=>s.EndsWith(".frame",StringComparison.OrdinalIgnoreCase));
         try
         {
-            if(File.Exists(Storage.Recovery))
-            {
-                var p=Project.Load(Storage.Recovery);
-                edit.Open(p,null,true);
-                Status("Recovered unsaved edits. Use Save as to keep this project.");
+            if(!RestoreRecovery()){
+                if(requested!=null)OpenFile(Path.GetFullPath(requested));
+                else if(File.Exists(Previous)&&File.Exists(File.ReadAllText(Previous)))OpenFile(File.ReadAllText(Previous));
+                else if(File.Exists(Storage.Showcase))OpenShowcase();
+                else if(File.Exists(Storage.Demo))OpenDemo();
+                else edit.Open(new Project());
             }
-            else if(requested!=null)OpenFile(Path.GetFullPath(requested));
-            else if(File.Exists(Previous)&&File.Exists(File.ReadAllText(Previous)))OpenFile(File.ReadAllText(Previous));
-            else if(File.Exists(Storage.Showcase))OpenShowcase();
-            else if(File.Exists(Storage.Demo))OpenDemo();
-            else edit.Open(new Project());
         }
         catch(Exception ex)
         {
-            if(File.Exists(Storage.Recovery))try{File.Move(Storage.Recovery,Path.Combine(Storage.Projects,"Recovery-"+Id()+".frame"));}catch{}
+            recoveryBlocked=File.Exists(Storage.Recovery)||File.Exists(Backup);
             edit.Open(new Project());Status(ex.Message,true);
         }
         TimelineView.Fit();
@@ -135,10 +131,12 @@ public partial class MainWindow : Window
     }
     void Refresh(string label)
     {
-        Pause();
-        if(gridClip!=null)DismissClick(null,null);
+        if(!cuttingLive){
+            Pause();
+            if(gridClip!=null)DismissClick(null,null);
+        }
         ResetWarm();
-        if(label.StartsWith("Opened ")){proxyStop?.Cancel();SourceClose();FrameCache.Clear();currentBin=null;search="";}
+        if(label.StartsWith("Opened ")){if(!restoring)recoverySource="none";ResetProxyQueue();SourceClose();FrameCache.Clear();currentBin=null;search="";}
         RefreshSource();TimelineView.MinHeight=29+34*Doc.Tracks.Length;
         ProjectLabel.Text=(Doc.EditingNest is {} child?"▣  "+Doc.Nest(child).Name:Doc.Name)+(edit.Dirty?"  •":"");
         Title=Doc.Name+"  —  FRAME";
@@ -154,14 +152,9 @@ public partial class MainWindow : Window
         Select(edit.Selected);
         if(TimelineView.Fitted)TimelineView.Fit();else TimelineView.UpdateRange();
         Clock(false);
-        playback.Seek(Doc,edit.Head,true);
+        if(!cuttingLive)playback.Seek(Doc,edit.Head,true);
         Status(Doc.Assets.Any(a=>!a.Online)?label+"   ·   Offline media — open Bins to relink":label);
-        try
-        {
-            if(edit.Dirty)Atomic(Storage.Recovery,Doc.Serialize());
-            else File.Delete(Storage.Recovery);
-        }
-        catch(Exception ex){Status("Autosave unavailable: "+ex.Message,true);}
+        SaveRecovery();
     }
     void Select(string? id)
     {

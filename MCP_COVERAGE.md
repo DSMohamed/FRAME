@@ -1,4 +1,4 @@
-# MCP coverage · v0.8.1
+# MCP coverage · v0.8.2
 
 [Examples](README.md#media-and-assembly-commands) · [Feature matrix](FEATURE_MATRIX.md) · [Schemas](src/Mcp.cs)
 
@@ -13,9 +13,9 @@ The executable exposes 27 tools over stdio. Each row lists public actions or bat
 | `frame_import` | direct call | Probe local media and optionally append it | [library](tests/library.py) |
 | `frame_bins` | list, create, rename, move, delete, select, reparent | Organize and filter the media library | [library](tests/library.py) |
 | `frame_relink` | status, replace, folder | Inspect offline assets, replace a file or match a folder | [library](tests/library.py) |
-| `frame_proxy` | status, generate, attach, detach, enable, cancel | Generate, attach, detach or toggle proxies and inspect or cancel a job | [library](tests/library.py) |
+| `frame_proxy` | status, generate, attach, detach, enable, cancel, retry | Generate, attach, detach or toggle proxies and inspect or cancel a job | [library](tests/library.py) |
 | `frame_nest` | list, create, open, close, place, unpack, rename, resize, remove | Create, edit, place, resize and unpack child timelines | [library](tests/library.py) |
-| `frame_multicam` | list, sync, live, liveStatus, liveFrame, stop, create, preview, cut, switch, flatten | Sync, group cameras, monitor live or preview angles, cut, switch and flatten | [library](tests/library.py) |
+| `frame_multicam` | list, sync, drift, live, liveStatus, liveFrame, stop, create, preview, cut, switch, flatten | Sync, group cameras, monitor live or preview angles, cut, switch and flatten | [library](tests/library.py) |
 | `frame_engine` | status, configure, warm, cancel, clear | Inspect GPU, cache and playback counters, configure rendering, warm a playback range, cancel warming or clear the cache | [engine](tests/engine.py) |
 | `frame_sequence` | status, set, match | Inspect settings, change frame rate, ratio and default export size or match a video | [sequence](tests/sequence.py) |
 | `frame_monitors` | status, set, compare | Switch layout and focus or request Source and Program PNGs together | [sequence](tests/sequence.py) |
@@ -41,7 +41,7 @@ The executable exposes 27 tools over stdio. Each row lists public actions or bat
 3. Use sequence frames for cuts, clip-local frames for motion and inclusive source marks. Inspect both sides of a cut. Save a separate copy when converting a project.
 4. Verify export streams and reopen the project. Proxies can differ from the master.
 
-## v0.8.1 acceptance checks
+## v0.8.2 acceptance checks
 
 | Desktop task | MCP sequence | Evidence in [library tests](tests/library.py) |
 | --- | --- | --- |
@@ -50,11 +50,23 @@ The executable exposes 27 tools over stdio. Each row lists public actions or bat
 | Prepare proxies | proxy generate with assetIds, status, history undo and redo | Attachments survive a bin move and roll back together |
 | Edit inside two children | nest create, open, project save and open, close twice | Return path and export survive reopening. A circular placement fails |
 | Estimate sync | multicam sync then create using returned angles | Three known offsets and ambiguous audio |
-| Monitor and cut | multicam live, liveStatus, liveFrame, cut, stop | PNG mosaic, advancing clock and correct right segment after restart |
+| Monitor and cut | multicam live, liveStatus, liveFrame, cut, stop | PNG mosaic, advancing clock and correct right segment after a cut |
+
+## Stability checks
+
+[Stability suite](tests/stability.py) uses private desktop and MCP processes under a temporary work directory.
+
+| Workflow | Request | Expected result |
+| --- | --- | --- |
+| Recover unsaved work | frame_status after restarting the interrupted editor | recovery.source identifies current or previous, dirty remains true and nested edits survive |
+| Retry a proxy batch | frame_proxy status then retry | Original IDs and maxEdge, atomic attachment and no cross-project reuse |
+| Check audio drift | frame_multicam drift with angles | Per-camera residual lags and changeMs against the first camera, no revision change |
+| Cut during playback | frame_multicam liveStatus, cut and stop | Presented count continues, cuts increase, the master remains one clip |
+| Reconnect a missing drive | frame_preview, frame_relink folder and frame_status | Proxy available offline, current original used after relink |
 
 ## Remaining coverage
 
 - Window sizing, full screen, timeline zoom, snap preferences, file pickers and unsaved-change prompts remain desktop controls. MCP can place clips at explicit frames and request rendered PNGs.
 - MCP provides revision checks, atomic operation arrays, raw tracking data and engine counters. Live monitoring opens a desktop grid. MCP clients pull PNGs on demand.
-- While the grid is open, use liveStatus, liveFrame, cut and stop. General status and preview remain available. Stop before unrelated edits. A live cut can restart decoding.
+- While the grid is open, use liveStatus, liveFrame, cut and stop. General status and preview remain available. Stop before unrelated edits. Cuts on the displayed frame preserve the live session. Explicit off-frame cuts leave it.
 - Pending trials include sustained eight-stream monitoring, long-duration drift, every preset combination, device loss, accessibility and interrupted exports.

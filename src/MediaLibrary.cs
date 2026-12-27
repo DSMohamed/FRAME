@@ -97,8 +97,16 @@ public partial class MainWindow
     CancellationTokenSource? proxyStop;
     bool proxyBusy=>proxyTask is {IsCompleted:false};
     string[] proxyQueue=[];
-    int prepared;
-    object ProxyStatus()=>new{state=proxyState,error=proxyError,progress=proxyProgress,assetId=proxyAsset,queue=proxyQueue,prepared,edit.Revision,Doc.UseProxies};
+    int prepared,proxyEdge,proxyEpoch;
+    bool CanRetryProxy=>!proxyBusy&&proxyQueue.Length>0&&proxyState is "cancelled" or "error";
+    void ResetProxyQueue()
+    {
+        proxyEpoch++;
+        proxyStop?.Cancel();
+        proxyQueue=[];proxyAsset=null;proxyError="";proxyState="idle";
+        prepared=proxyEdge=0;proxyProgress=0;
+    }
+    object ProxyStatus()=>new{state=proxyState,error=proxyError,progress=proxyProgress,assetId=proxyAsset,queue=proxyQueue,prepared,maxEdge=proxyEdge,canRetry=CanRetryProxy,edit.Revision,Doc.UseProxies};
     async Task<Asset> CheckProxy(Asset a,string path,long stamp,CancellationToken ct)
     {
         Require(!string.Equals(path,a.Path,StringComparison.OrdinalIgnoreCase),"Choose a different video for the proxy.");
@@ -113,11 +121,12 @@ public partial class MainWindow
     // Commit once against the latest timeline. Unrelated cuts and bin moves are safe.
     async Task GenerateProxies(Asset[] videos,int size,CancellationToken ct)
     {
+        int epoch=proxyEpoch;
         var paths=new List<string>();
         var updates=new Dictionary<string,Asset>();
         string dir=Path.Combine(Storage.Root,"Proxies");
-        var stamps=videos.Select(a=>File.GetLastWriteTimeUtc(a.Path).Ticks).ToArray();
         try{
+            var stamps=videos.Select(a=>File.GetLastWriteTimeUtc(a.Path).Ticks).ToArray();
             Directory.CreateDirectory(dir);
             foreach(var a in videos){
                 ct.ThrowIfCancellationRequested();
@@ -130,7 +139,7 @@ public partial class MainWindow
                 await Media.Run(["-v","error","-nostdin","-n","-protocol_whitelist","file","-i",a.Path,"-map","0:V:0","-map","0:a:0?",
                     "-vf",scale,"-c:v","libx264","-threads","4","-preset","veryfast","-crf","22","-g","12","-pix_fmt","yuv420p",
                     "-c:a","aac","-ar","48000","-b:a","160k","-progress","pipe:1","-nostats",path],ct,progress:line=>{
-                        if(line.StartsWith("out_time_us=")&&long.TryParse(line[12..],out var us))
+                        if(epoch==proxyEpoch&&line.StartsWith("out_time_us=")&&long.TryParse(line[12..],out var us))
                             proxyProgress=(prepared+Math.Clamp(us/1e6/a.Duration,0,.99))/videos.Length;
                     });
                 updates.Add(a.Id,await CheckProxy(a,path,stamp,ct));
@@ -147,9 +156,10 @@ public partial class MainWindow
             });
             proxyState="complete";proxyProgress=1;
         }catch(Exception e){
+            foreach(string file in paths)try{File.Delete(file);}catch(IOException){}catch(UnauthorizedAccessException){}
+            if(epoch!=proxyEpoch){if(!closing)RenderBin();return;}
             proxyState=ct.IsCancellationRequested?"cancelled":"error";
             proxyError=ct.IsCancellationRequested?"Proxy cancelled.":e.Message;
-            foreach(string file in paths)try{File.Delete(file);}catch(IOException){}catch(UnauthorizedAccessException){}
             if(!closing)Status(proxyError,true);
         }
         if(!closing)RenderBin();
@@ -163,7 +173,13 @@ public partial class MainWindow
             edit.Change(enable?"Proxy previews enabled":"Original previews enabled",p=>p.UseProxies=enable);
         }else if(op!="status"){
             Require(!proxyBusy,"Wait for the current proxy job or cancel it.");
-            if(op=="generate"){
+            if(op is "generate" or "retry"){
+                if(op=="retry"){
+                    Require(CanRetryProxy,"No failed or cancelled batch in this project.");
+                    Require(!o.TryGetProperty("assetId",out _)&&!o.TryGetProperty("assetIds",out _)&&!o.TryGetProperty("maxEdge",out _),
+                        "Retry reuses the previous IDs and size. Use generate to change them.");
+                    o=Args(new{assetIds=proxyQueue,maxEdge=proxyEdge});
+                }
                 bool batch=o.TryGetProperty("assetIds",out var list);
                 Require(!batch||Opt(o,"assetId")==null,"Use assetId or assetIds.");
                 var videos=batch?list.EnumerateArray().Select(x=>Doc.Source(x.GetString())).ToArray():[Doc.Source(Get(o,"assetId"))];
@@ -171,7 +187,7 @@ public partial class MainWindow
                 Require(edge is 640 or 960 or 1280&&videos.Length is >=1 and <=256&&videos.All(a=>a.Kind=="video"&&a.Online)
                     &&videos.DistinctBy(a=>a.Id).Count()==videos.Length,"Choose 1–256 distinct online videos and a 640, 960 or 1280 pixel long edge.");
                 proxyStop?.Dispose();proxyStop=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                proxyState="running";proxyError="";prepared=0;proxyProgress=0;proxyQueue=videos.Select(a=>a.Id).ToArray();
+                proxyEdge=edge;proxyState="running";proxyError="";prepared=0;proxyProgress=0;proxyQueue=videos.Select(a=>a.Id).ToArray();
                 Status($"Creating proxies · {videos.Length} video(s)");
                 proxyTask=GenerateProxies(videos,edge,proxyStop.Token);RenderBin();
             }else{

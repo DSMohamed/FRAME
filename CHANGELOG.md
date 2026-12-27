@@ -2,6 +2,26 @@
 
 The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-edit history did not exist before Git initialization. Historical Windows builds were tested locally. The public tags contain source, not packaged installers.
 
+## v0.8.2 • Recovery, proxy retry and live camera cuts
+
+- Keep the previous autosave alongside the current one. A damaged current snapshot is preserved for inspection when possible. FRAME falls back to the previous readable edit and reports the recovery source via `frame_status`.
+- Retry a failed or cancelled proxy batch in Media bins or with `frame_proxy` action `retry`. The original asset IDs and size are reused. Opening a different project clears retry state.
+- Cut on the displayed frame of a playing multicam grid without restarting the angle decoder or Program audio clock. Inspect the active angle, cuts and skipped mosaics through `liveStatus`.
+- Check offset changes against camera 1 in Create multicam or through `frame_multicam` action `drift`. Compare shared sound at the beginning and end before deciding whether to retime footage.
+
+### Fixes and verification
+
+- A single damaged recovery file could leave the last session inaccessible. Startup now tries two snapshots and avoids rotating a restored primary until another edit. If quarantine fails, FRAME blocks automatic overwrites and reports the issue.
+- Previously the live grid reopened and reset playback after each cut. The displayed-frame path now retains its session. Stale proxy jobs cannot expose retry actions in a different project.
+- Added [stability tests](https://github.com/DSMohamed/FRAME/blob/v0.8.2/tests/stability.py) covering forced exits, a malformed autosave, nested edits, a failed second encode, retry, known audio delay, seven cuts across eight mixed-rate sources, an offline drive and a sparse two-hour timeline. See the [performance log](https://github.com/DSMohamed/FRAME/blob/v0.8.2/PERFORMANCE.md) and [MCP inventory](https://github.com/DSMohamed/FRAME/blob/v0.8.2/MCP_COVERAGE.md).
+
+### Limits and compatibility
+
+- Project schema remains 7. Recovery belongs to the executable folder. It cannot restore source files, undo history or interrupted jobs. Retry rebuilds the whole batch in the current session.
+- Drift analysis needs common audio across at least 20 seconds and measures residual delays within ±2 seconds. It does not retime or correct drift.
+- After a live cut the dimmed monitor shows the selected raw tile until the grid closes. Off-frame edits leave live mode. The low-resolution test does not establish sustained HD or 4K multicam throughput.
+- Source-only release under MPL-2.0 with existing notices. FFmpeg and ffprobe remain external. See [setup](https://github.com/DSMohamed/FRAME/blob/v0.8.2/LICENSING.md).
+
 ## v0.8.1 • Media and multicam hardening
 
 - Organize bins up to 16 levels deep. Filter a whole branch, move bins and promote children on deletion. Folder relinking can include subfolders and rejects duplicate matches before making changes.

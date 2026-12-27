@@ -1,4 +1,4 @@
-# FRAME 0.8.1 and the Premiere 27.0.1 manual
+# FRAME 0.8.2 and the Premiere 27.0.1 manual
 
 Scope is the supplied desktop manual and the editor source. This is a capability comparison, not an independent test of Premiere or a claim of equivalent rendering. The reference directory links were not audited individually.
 
@@ -17,14 +17,14 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 | Rendering and playback | Native Direct3D 11 motion compositing, CPU fallback, memory cache, read-ahead and MCP playback counters, selectable H.264 preview proxies | GPU decoding, disk preview files and wider GPU effect coverage |
 | Monitors | Dual monitors, paired PNG comparisons over MCP, I/O marks, frame stepping, cut navigation, playback, preview PNG over MCP and range edits | Loop ranges, wipe comparison and safe margins |
 | Media | Import, hierarchical bins, search, offline status, file and folder relink, proxies, thumbnails, waveform and file metadata | Verified ingest verification and metadata editing |
-| Advanced editing | Speed, opacity, keyframes, overwrite, insert, eight-level editable nests, live 2–8 camera grid and audio offset estimation | Clock drift correction, timecode sync, time remapping and text-based cuts |
+| Advanced editing | Speed, opacity, keyframes, overwrite, insert, eight-level editable nests, live 2–8 camera grid and audio offset and drift estimation | Clock drift correction, timecode sync, time remapping and text-based cuts |
 | Effects and masks | Motion curves, layer effects, tracked rectangle blur | Arbitrary mask shapes, effect order, blending modes, matte routing and stabilization |
 | Color | Contrast, saturation, warmth, brightness and presets | Color space management, HDR, scopes, LUTs, secondary corrections and curves |
 | Sound | Clip gain curves, fades, mixing, silence cuts and output limiter | Mixer buses, routing, EQ, reverb, audio repair and loudness targets |
 | Graphics and captions | Editable titles and local automatic captions | Dedicated subtitle tracks, caption sidecars, shapes and template authoring |
 | Plugins | MCP controls the editor externally | No Adobe plugin host, After Effects link, VST hosting or extension marketplace |
 | Export | MP4 H.264/AAC at 720, 1080 and 2160 short edge with NVENC or CPU | Codec profiles, bitrate choices, queue, stems, HDR, alpha and interchange |
-| Troubleshooting | Recovery, renderer diagnostics, RAM cache management and validation errors | Media diagnostics and crash reporting |
+| Troubleshooting | Two-generation recovery, renderer diagnostics, RAM cache management and validation errors | Media diagnostics and crash reporting |
 | Video effects | See inventory below | Many specialized effects remain |
 | Video transitions | 14 styles including geometric reveals | Specialized transitions remain |
 | Animation presets | Manual keyframe curves | No matching named animation preset library |

@@ -1,4 +1,4 @@
-# Feature matrix · FRAME 0.8.1
+# Feature matrix · FRAME 0.8.2
 
 [Roadmap](ROADMAP.md) · [MCP operations](MCP_COVERAGE.md) · [Comparison notes](COMPARISON.md)
 
@@ -15,12 +15,14 @@ Baseline **Premiere Pro desktop 27.0.1**, from the supplied manual. This is a tr
 | Bin hierarchy | Tested | Parent filters, sibling collisions, reparent and deletion. Up to 16 levels | [Library](tests/library.py) |
 | Relink | Tested | Single file or folder, optional recursive search, reject ambiguous matches | [Library](tests/library.py) |
 | Proxy management | Tested | Attach, generate in batches, detach, cancel, undo and export from original | [Library](tests/library.py) |
-| Proxy presets and retry | Open | Configurable ingest, per-item retries, queue persistence and watermark | 0.8.x |
+| Batch retry | Tested | Failed second encode, rollback, repair and retry at the same size | [Stability](tests/stability.py) |
+| Proxy presets | Open | Configurable ingest, per-item retries, queue persistence and watermark | 0.8.x |
 | Nested timeline editing | Tested | Two-level save and reopen, cycle rejection and an eight-level preview | [Library](tests/library.py) |
 | Independent child settings | Open | Separate tracks, rates, effects on the container and mixed rasters | 0.20 |
 | Multicam cuts | Tested | Three- and eight-camera live grids, displayed-frame cut, PNG snapshot, switch and flatten | [Library](tests/library.py) |
 | Audio sync | Tested | Short shared audio, known delays and rejected ambiguous match | [Library](tests/library.py) |
-| Long multicam session | Partial | Two to eight angles, separate master audio. Measure sustained eight-camera decoding, drift and cut gaps | 0.8.x |
+| Long multicam session | Partial | Mixed-rate cuts and separate master audio checked. Sustained HD and 4K trials remain open | 0.8.x |
+| Clock drift measurement | Tested | Two-window comparison detects a known delay. Automatic rate correction remains open | [Stability](tests/stability.py) |
 | Timecode sync | Open | Match timecode metadata across cameras | 0.20 |
 | J and L cuts | Partial | Separate audio and trim independently. Add linked asymmetric trim | [Sequence](tests/sequence.py) |
 | Time controls | Partial | Constant speed and stretch. Freeze, speed ramps, frame blending and optical flow remain open | 0.9 |
@@ -40,7 +42,8 @@ Baseline **Premiere Pro desktop 27.0.1**, from the supplied manual. This is a tr
 | Speech | Partial | Local transcription, silence cuts and title captions. Add transcript-based selection | [Integration](tests/integration.py) |
 | Subtitles | Open | Dedicated tracks, styling and sidecar exchange | 0.17 |
 | Outputs | Partial | H.264/AAC at three sizes. Add profiles, queue, stems, HDR, alpha and interchange | [Benchmark](tests/benchmark.py) |
-| Recovery | Partial | Autosave, log and history. Add interrupted-session tests and media diagnostics | 0.8.x |
+| Recovery | Tested | Forced desktop exits, nested timeline recovery and damaged primary fallback | [Stability](tests/stability.py) |
+| Offline drive | Tested | Missing drive, proxy preview and original relink after a two-hour gap | [Stability](tests/stability.py) |
 | Workspaces | Open | Docking, keyboard mapping and workspace persistence | 0.19 |
 | Productions and collaboration | External | Shared ownership, locking, libraries and review services | 0.21+ |
 | Dynamic Link | External | Separate host integration and access review | 0.21+ |
