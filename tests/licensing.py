@@ -12,9 +12,9 @@ import tempfile
 from media_tools import ff, probe
 
 root = Path(__file__).resolve().parents[1]
-app = (root / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa08")).resolve()
+app = (root / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa081")).resolve()
 assert app.parent == root / "work"
-version = "0.8.0"
+version = "0.8.1"
 os.environ["DOTNET_ROOT"] = str(root / "tools" / "dotnet")
 
 def digest(path):
@@ -75,6 +75,17 @@ assert any(t["name"]=="frame_licenses" and t["annotations"]["readOnlyHint"] for 
 # Keep the published tool inventory and JSON argument examples in sync.
 guide=(root/"README.md").read_text(encoding="utf-8")
 catalog={t["name"]:t["inputSchema"] for t in listing["tools"]}
+for filename in ("ROADMAP.md","FEATURE_MATRIX.md","MCP_COVERAGE.md","PERFORMANCE.md"):
+    assert digest(root/filename)==digest(app/filename),filename
+coverage=(root/"MCP_COVERAGE.md").read_text(encoding="utf-8")
+inventory=re.findall(r"^\| `(frame_\w+)` \| ([^|]+) \|",coverage,re.M)
+assert sorted(tool for tool,_ in inventory)==sorted(catalog)
+for tool,listed in inventory:
+    props=catalog[tool]["properties"]
+    actions=props.get("action",{}).get("enum",[])
+    if "operations" in props:
+        actions=props["operations"]["items"]["properties"]["op"]["enum"]
+    assert (", ".join(actions) or "direct call")==listed,tool
 table=guide.split("| Tool | Purpose |")[1].split("\n\n")[0]
 assert sorted(re.findall(r"^\| (frame_\w+) \|",table,re.M))==sorted(catalog)
 for tool,example in re.findall(r"^\| `?(frame_\w+)`? \| `(\{.*?\})` \|",guide,re.M):

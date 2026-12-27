@@ -26,13 +26,13 @@ if (!$vs) {
   } | Select-Object -First 1
 }
 if (!$vs) {throw 'Visual Studio x64 C++ build tools are required.'}
-$native=Join-Path $ProjectRoot 'work\native08'
+$native=Join-Path $ProjectRoot 'work\native081'
 New-Item -ItemType Directory -Force $native | Out-Null
 & "$PSScriptRoot\native\build.cmd" "$vs\VC\Auxiliary\Build\vcvars64.bat" $native
 if ($LASTEXITCODE) {throw 'Native renderer build failed. Check MSVC and Windows SDK (fxc.exe).'}
-$dest='work\debug08'
+$dest='work\debug081'
 if($Publish) {
-  $dest='outputs\v0.8'
+  $dest='outputs\v0.8.1'
   & $dotnet publish $ProjectFile -c Release --no-restore -o $dest
 } else {
   & $dotnet build $ProjectFile --no-restore -o $dest --self-contained false -p:PublishSingleFile=false
@@ -52,7 +52,7 @@ Copy-Item 'tools\dotnet\LICENSE.txt' "$dest\MediaTools\dotnet-LICENSE.txt" -Forc
 Copy-Item 'tools\dotnet\ThirdPartyNotices.txt' "$dest\MediaTools\dotnet-Notices.txt" -Force
 Copy-Item NAudio-LICENSE.txt "$dest\MediaTools\NAudio-LICENSE.txt" -Force
 Copy-Item OpenCV-LICENSE.txt "$dest\MediaTools\OpenCV-LICENSE.txt" -Force
-foreach ($doc in 'README.md','ENGINE.md','CHANGELOG.md','COMPARISON.md','LICENSE','LICENSING.md','Install-FFmpeg.ps1') {
+foreach ($doc in 'README.md','ENGINE.md','CHANGELOG.md','COMPARISON.md','ROADMAP.md','FEATURE_MATRIX.md','MCP_COVERAGE.md','PERFORMANCE.md','LICENSE','LICENSING.md','Install-FFmpeg.ps1') {
   Copy-Item "$PSScriptRootForSources\$doc" -Destination "$dest\$doc" -Force
 }
 New-Item -ItemType Directory -Force "$dest\docs" | Out-Null

@@ -187,6 +187,7 @@ public partial class MainWindow
     }
     void Dialog(string title)
     {
+        CloseGrid();
         DialogPanel.Width=434;
         if(sourcePlayer.Playing)SourceAction("pause");
         Pause();
@@ -213,6 +214,7 @@ public partial class MainWindow
     }
     void DismissClick(object? s,RoutedEventArgs? e)
     {
+        CloseGrid();
         Curtain.Visibility=Visibility.Collapsed;TimelineView.Focus();
     }
     void TextClick(object? s,RoutedEventArgs? e)

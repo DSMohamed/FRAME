@@ -40,7 +40,7 @@ public partial class Project
         }
         Markers=RetimeMarkers(Markers);
         Nests=Nests.Select(n=>n with {Length=Map(n.Length),Markers=RetimeMarkers(n.Markers)}).ToList();
-        foreach(var c in Clips.Concat(Parent??[]).Concat(Nests.SelectMany(n=>n.Clips)))
+        foreach(var c in AllClips())
         {
             if(c.NestId!=null)c.In=Frames(c.In)/(double)Fps;
             if(c.Angles.Length!=0)c.Angles=c.Angles.Select(a=>a with {OffsetFrames=Map(a.OffsetFrames)}).ToArray();

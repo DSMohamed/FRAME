@@ -3,7 +3,7 @@
 import base64, json, os, pathlib, subprocess as sp, sys, time, uuid, math
 from array import array
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa08")).resolve()
+APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa081")).resolve()
 assert APP.parent == ROOT / "work"
 from media_tools import ff, probe
 testname = "Test-" + uuid.uuid4().hex[:7]
@@ -81,7 +81,7 @@ try:
     print(call("launch"),flush=True)
     if state()["dirty"]:call("project",action="save",name=testname+"-recovered")
     call("project",action="example")
-    assert init['serverInfo']['version']=='0.8.0'
+    assert init['serverInfo']['version']=='0.8.1'
     call('project',action='new')
     a=call('import',paths=[str(next((APP/'Example').glob('01*.mp4')))])['assets'][0]['id']
     ids=call('edit',operations=[dict(op='add',assetId=a,sourceSeconds=.5,lengthFrames=30) for _ in range(3)])['clipIds']

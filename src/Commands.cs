@@ -100,7 +100,8 @@ public partial class MainWindow
             }
             return new{content};
         }
-        Require(!Curtain.IsVisible&&IsEnabled&&!closing,"Finish the current dialog before editing.");
+        bool gridAction=tool=="frame_multicam"&&gridClip!=null&&Get(o,"action") is "liveStatus" or "liveFrame" or "stop" or "cut";
+        Require((!Curtain.IsVisible||gridAction)&&IsEnabled&&!closing,"Finish the current dialog before editing.");
         if(Int(o,"revision") is int expected)Require(expected==edit.Revision,"Revision changed. Refresh frame_status before editing.");
         switch(tool)
         {

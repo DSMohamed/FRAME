@@ -3,7 +3,7 @@
 import base64, json, os, pathlib, subprocess as sp, sys, time, uuid, math
 from array import array
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa08")).resolve()
+APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa081")).resolve()
 assert APP.parent == ROOT / "work"
 from media_tools import ff, probe
 testname = "Test-" + uuid.uuid4().hex[:7]
@@ -90,8 +90,13 @@ try:
     print("First request ms",preview())
     times=[preview() for _ in range(7)]
     print("Repeat median ms",statistics.median(times),times,flush=True)
-    movie=render(testname+"-adrift","nvidia",1080)
-    assert int(info(movie)[0]["nb_frames"])==360
+    for height in [1080,2160]:
+        movie=render(testname+"-adrift-"+str(height),"nvidia",height)
+        streams=info(movie)
+        video=streams[0]
+        assert int(video["nb_frames"])==360 and min(video["width"],video["height"])==height,video
+        assert video["codec_name"]=="h264" and streams[1]["codec_name"]=="aac"
+        print("Verified",video["width"],video["height"],video["nb_frames"],flush=True)
     if any(t["name"]=="frame_engine" for t in tools):
         print(call("engine",action="status"))
 finally:

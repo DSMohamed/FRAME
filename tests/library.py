@@ -4,7 +4,7 @@ import base64, json, os, pathlib, subprocess as sp, sys, time, uuid
 from media_tools import ff, probe
 
 root = pathlib.Path(__file__).resolve().parents[1]
-app = (root/"work"/(sys.argv[1] if len(sys.argv)>1 else "qa08")).resolve()
+app = (root/"work"/(sys.argv[1] if len(sys.argv)>1 else "qa081")).resolve()
 assert app.parent == root/"work"
 os.environ["DOTNET_ROOT"]=str(root/"tools"/"dotnet")
 name="Media-"+uuid.uuid4().hex[:8]
@@ -29,7 +29,7 @@ def call(tool,action=None,fail=False,**kw):
         print("Expected rejection",result["content"][0]["text"][:125])
         return
     assert not result.get("isError"),result["content"][0]["text"][:300]
-    if tool=="preview" or action=="preview":return result["content"]
+    if tool=="preview" or action in ("preview","liveFrame"):return result["content"]
     return json.loads(result["content"][0]["text"])
 def status():return call("status")
 def doc():return status()["project"]
@@ -59,6 +59,16 @@ try:
     assert all(x["binId"]==b for x in doc()["assets"])
     call("bins","rename",binId=b,name="Shoot")
     call("bins","create",name="SHOOT",fail=True)
+    sub=call("bins","create",name="Day",parentId=b)["binId"]
+    alternate=call("bins","create",name="Day")["binId"]
+    call("bins","reparent",binId=b,parentId=sub,fail=True)
+    call("bins","reparent",binId=sub,fail=True)
+    call("bins","move",assetIds=[z],binId=sub)
+    assert set(call("bins","list")["report"]["visible"])=={a,z}
+    call("bins","reparent",binId=sub,parentId=alternate)
+    assert call("bins","list")["report"]["visible"]==[a]
+    call("bins","delete",binId=alternate)
+    assert next(x for x in doc()["bins"] if x["id"]==sub)["parentId"] is None
     call("bins","move",assetIds=[z])
     assert call("bins","list")["report"]["visible"]==[a]
     call("bins","delete",binId=b)
@@ -74,7 +84,9 @@ try:
         time.sleep(.1)
     # A very fast encode may already have completed by the time cancel is read.
     assert call("proxy","status")["job"]["state"] in ("cancelled","complete")
-    call("proxy","generate",assetId=a,maxEdge=640)
+    call("proxy","generate",assetIds=[a,a],fail=True)
+    call("proxy","generate",assetIds=[a,z],maxEdge=640)
+    call("bins","move",assetIds=[z],binId=b)
     deadline=time.monotonic()+60
     while True:
         job=call("proxy","status")["job"]
@@ -82,6 +94,12 @@ try:
         assert time.monotonic()<deadline
         time.sleep(.15)
     assert job["state"]=="complete",job
+    assert job["prepared"]==2 and job["queue"]==[a,z]
+    assert all(x["proxyPath"] and x["binId"]==b for x in doc()["assets"])
+    call("history","undo")
+    assert all(x["proxyPath"] is None for x in doc()["assets"])
+    call("history","redo")
+    call("proxy","detach",assetId=z)
     proxy=pathlib.Path(doc()["assets"][0]["proxyPath"])
     assert int(run(probe,"-v","error","-select_streams","v","-show_entries","stream=width","-of","csv=p=0",proxy))==640
     call("proxy","detach",assetId=a)
@@ -122,11 +140,34 @@ try:
     assert changed["nests"][0]["length"]==80 and changed["parent"][1]["start"]==80
     assert next(c for c in changed["clips"] if c["id"]==second)["angles"][1]["offsetFrames"]==10
     call("history","undo")
-    call("nest","create",clipIds=ids,name="Recursive",fail=True)
+    inner=call("nest","create",clipIds=ids,name="Recursive")["nestId"]
+    call("nest","open",nestId=inner)
+    rev=status()["revision"]
+    call("nest","open",nestId=key,fail=True)
+    call("nest","place",nestId=key,track="V2",startFrame=0,fail=True)
+    assert status()["revision"]==rev
+    deep=save("-deep")
+    call("project","open",path=deep)
+    assert doc()["version"]==7
+    assert doc()["nestPath"]==[key] and doc()["editingNest"]==inner
+    assert call("nest","close")["editingNest"]==key
+    innerclip=doc()["clips"][0]["id"]
+    call("nest","close")
+    assert rgb(png(62))[2]>200 and rgb(export("-deep-export"),62)[2]>200
+    call("nest","open",nestId=key)
+    call("nest","unpack",clipId=innerclip)
+    call("nest","remove",nestId=inner)
+    second=next(c["id"] for c in doc()["clips"] if c["angles"] and c["start"]==15)
     call("multicam","switch",clipId=second,angle=1)
     saved=save("-inside")
-    call("project","open",path=saved)
-    assert doc()["editingNest"]==key
+    legacy=json.loads(pathlib.Path(saved).read_text(encoding="utf-8-sig"))
+    legacy["version"]=6
+    legacy.pop("nestPath")
+    for item in legacy["bins"]:item.pop("parentId",None)
+    migrated=out/"v6.frame"
+    migrated.write_text(json.dumps(legacy),encoding="utf-8")
+    call("project","open",path=str(migrated))
+    assert doc()["version"]==7 and doc()["editingNest"]==key and doc()["fps"]==25
     call("nest","close")
     assert all(rgb(png(n))[0]>200 for n in (22,62))
     call("nest","open",nestId=key)
@@ -169,7 +210,13 @@ try:
     call("relink","replace",assetId=a,path=str(short),fail=True)
     assert status()["revision"]==rev
     call("relink","folder",path=str(moved),revision=-1,fail=True)
-    call("relink","folder",path=str(moved))
+    import shutil
+    other=out/"other"
+    other.mkdir()
+    shutil.copy(moved/red.name,other/red.name)
+    call("relink","folder",path=str(out),recursive=True,fail=True)
+    (other/red.name).rename(other/"alternate.mp4")
+    call("relink","folder",path=str(out),recursive=True)
     assert status()["library"]["offline"]==[] and rgb(png(12))[0]>200
     assert doc()["assets"][0]["proxyPath"] is None
     call("relink","replace",assetId=a,path=str(blue))
@@ -177,6 +224,86 @@ try:
     call("history","undo")
     assert rgb(png(12))[0]>200
     save("-restored")
+    call("project","showcase")
+    call("project","new",fps=25)
+    import random, wave, array
+    rng=random.Random(17)
+    samples=array.array("h")
+    for i in range(600):
+        amp=rng.randrange(300,18000)
+        samples.extend(rng.randint(-amp,amp) for j in range(80))
+    with wave.open(str(out/"sync.wav"),"wb") as w:
+        w.setparams((1,2,8000,0,"NONE","NONE"))
+        w.writeframes(samples.tobytes())
+    paths=[]
+    for i,delay in enumerate([400,0,160]):
+        path=out/f"cam{i}.mp4"
+        run(ff,"-v","error","-f","lavfi","-i","testsrc2=s=320x180:r=25:d=6","-i",out/"sync.wav",
+            "-af",f"adelay={delay},aresample=48000","-t","6","-c:v","libx264","-preset","ultrafast","-c:a","aac",path)
+        paths.append(str(path))
+    cams=call("import",paths=paths+[str(moved/red.name),str(blue)])["assets"]
+    angles=[dict(assetId=x["id"]) for x in cams]
+    call("multicam","sync",angles=angles[3:],fail=True)
+    sync=call("multicam","sync",angles=angles[:3])
+    print("Audio correlation",sync["scores"])
+    assert [x["offsetFrames"] for x in sync["angles"]]==[10,0,4],sync
+    live=call("multicam","create",angles=sync["angles"],audioAngle=2)
+    def frames():
+        deadline=time.monotonic()+20
+        while time.monotonic()<deadline:
+            g=call("multicam","liveStatus")
+            assert g["state"] in ("starting","playing"),g
+            if g["presented"]>=3:return g
+            time.sleep(.06)
+        raise AssertionError(g)
+    call("multicam","live",clipId=live["clipId"],startFrame=5)
+    g=frames()
+    assert g["frame"]>5 and status()["playing"]
+    image=call("multicam","liveFrame")
+    assert image[1]["mimeType"]=="image/png" and len(image[1]["data"])>4096
+    import struct
+    assert struct.unpack(">II",base64.b64decode(image[1]["data"])[16:24])==(720,136)
+    cut=call("multicam","cut",angle=2,revision=g["revision"])
+    assert frames()["clipId"]==cut["clipId"]
+    assert call("multicam","stop")["state"]=="closed"
+    assert not status()["playing"]
+    assert [x["angle"] for x in call("multicam","list")["clips"]]==[1,2]
+    save("-live")
+    # Exercise the published limits with short local media, including both grid rows.
+    call("project","new",fps=25)
+    parent=None
+    for depth in range(16):
+        parent=call("bins","create",name="Scene",parentId=parent)["binId"]
+    call("bins","create",name="Too deep",parentId=parent,fail=True)
+    for i in range(3,8):
+        path=out/f"cam{i}.mp4"
+        shutil.copy(paths[i%3],path)
+        paths.append(str(path))
+    eight=[dict(assetId=x["id"]) for x in call("import",paths=paths)["assets"]]
+    multi=call("multicam","create",angles=eight)
+    call("multicam","live",clipId=multi["clipId"],startFrame=0)
+    frames()
+    tiled=call("multicam","liveFrame")
+    assert struct.unpack(">II",base64.b64decode(tiled[1]["data"])[16:24])==(960,272)
+    call("multicam","stop")
+    call("multicam","switch",clipId=multi["clipId"],angle=8)
+    placement=multi["clipId"]
+    chain=[]
+    for depth in range(8):
+        placed=call("nest","create",name=f"Scene {depth}",clipIds=[placement])
+        placement=placed["clipId"]
+        chain.append(placed["nestId"])
+    call("nest","create",name="Too deep",clipIds=[placement],fail=True)
+    expected=call("preview",frames=[8])[1]["data"]
+    for key in reversed(chain):call("nest","open",nestId=key)
+    assert doc()["nestPath"]==chain[:0:-1] and doc()["editingNest"]==chain[0]
+    assert call("preview",frames=[8])[1]["data"]==expected
+    for key in chain:
+        assert doc()["editingNest"]==key
+        call("nest","close")
+    assert doc()["editingNest"] is None
+    save("-limits")
+    print("Camera, bin and nesting limits passed")
     call("project","showcase")
     print("LIBRARY PASS")
 finally:

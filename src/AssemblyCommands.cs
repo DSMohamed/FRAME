@@ -27,7 +27,7 @@ public partial class MainWindow
                         case "rename":p.Nests[p.Nests.IndexOf(n)]=n with {Name=Get(o,"name").Trim()};break;
                         case "resize":p.Nests[p.Nests.IndexOf(n)]=n with {Length=o.GetProperty("lengthFrames").GetInt32()};break;
                         case "remove":
-                            Require(p.EditingNest!=id&&!(p.Parent??p.Clips).Any(c=>c.NestId==id),"Unpack or delete all placements and close this nest first.");
+                            Require(p.EditingNest!=id&&!p.NestPath.Contains(id)&&!p.AllClips().Any(c=>c.NestId==id),"Unpack or delete all placements and close this nest first.");
                             p.Nests.Remove(n);break;
                         default:throw new ArgumentException("Unknown nest action.");
                     }
@@ -37,9 +37,9 @@ public partial class MainWindow
             if(op is "open" or "close"){Seek(0);TimelineView.Fit();}
             clipId=selected;
         }
-        return Mcp.Text(new{edit.Revision,Doc.EditingNest,nestId=id,clipId,nests=Doc.Nests.Select(n=>new{
+        return Mcp.Text(new{edit.Revision,Doc.EditingNest,Doc.NestPath,nestId=id,clipId,nests=Doc.Nests.Select(n=>new{
             n.Id,n.Name,lengthFrames=n.Length,clipCount=(Doc.EditingNest==n.Id?Doc.Clips:n.Clips).Count,
-            instances=(Doc.Parent??Doc.Clips).Where(c=>c.NestId==n.Id).Select(c=>c.Id)})});
+            instances=Doc.AllClips().Where(c=>c.NestId==n.Id).Select(c=>c.Id)})});
     }
     async Task<byte[]> AngleImage(Project snapshot,Clip c,int i,int frame)
     {
@@ -55,6 +55,31 @@ public partial class MainWindow
         string op=Get(o,"action");
         int at=Int(o,"startFrame")??edit.Head;
         string? id=Opt(o,"clipId")??edit.Selected;
+        if(op=="liveStatus")return Mcp.Text(GridInfo());
+        if(op=="liveFrame")return ReadGrid();
+        if(op=="stop"){
+            if(gridClip!=null)DismissClick(null,null);
+            return Mcp.Text(GridInfo());
+        }
+        if(op=="live"){
+            var clip=Doc.Find(id);
+            if(Int(o,"startFrame")==null)at=Math.Clamp(at,clip.Start,clip.End-1);
+            Require(clip.Angles.Length>=2&&at>=clip.Start&&at<clip.End,"Choose a multicam segment and a frame inside it.");
+            CameraGrid(clip,true,at);
+            return Mcp.Text(GridInfo());
+        }
+        if(op=="cut"&&gridClip!=null){
+            Require(Opt(o,"clipId")==null||id==gridClip.Id,"Cut the displayed camera segment.");
+            var next=GridCut(o.GetProperty("angle").GetInt32(),Int(o,"startFrame"));
+            return Mcp.Text(new{edit.Revision,clipId=next.Id,grid=GridInfo()});
+        }
+        if(op=="sync"){
+            int rev=edit.Revision;
+            var ids=o.GetProperty("angles").EnumerateArray().Select(a=>Get(a,"assetId")).ToArray();
+            var match=await CameraSync.Match(Doc,ids,lifetime.Token);
+            Require(edit.Revision==rev,"Project changed during sync.");
+            return Mcp.Text(new{revision=rev,match.Angles,match.Scores});
+        }
         if(op=="preview"){
             var snapshot=Doc;int rev=edit.Revision;
             var c=snapshot.Find(id);

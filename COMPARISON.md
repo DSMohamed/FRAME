@@ -1,4 +1,4 @@
-# FRAME 0.8 and the Premiere 27.0.1 manual
+# FRAME 0.8.1 and the Premiere 27.0.1 manual
 
 Scope is the supplied desktop manual and the editor source. This is a capability comparison, not an independent test of Premiere or a claim of equivalent rendering. The reference directory links were not audited individually.
 
@@ -16,15 +16,15 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 | Timeline | Snap, markers, trims, mute, sync locks, linked A/V pairs and dynamic tracks | Solo, record, multi-clip groups and independent edit locks |
 | Rendering and playback | Native Direct3D 11 motion compositing, CPU fallback, memory cache, read-ahead and MCP playback counters, selectable H.264 preview proxies | GPU decoding, disk preview files and wider GPU effect coverage |
 | Monitors | Dual monitors, paired PNG comparisons over MCP, I/O marks, frame stepping, cut navigation, playback, preview PNG over MCP and range edits | Loop ranges, wipe comparison and safe margins |
-| Media | Import, bins, search, offline status, file and folder relink, proxies, thumbnails, waveform and file metadata | Hierarchical bins, ingest verification and metadata editing |
-| Advanced editing | Speed, opacity, keyframes, overwrite, insert, one-level editable nests and 2–8 camera cuts | Live camera grid, waveform sync, recursive nesting, time remapping and text-based cuts |
+| Media | Import, hierarchical bins, search, offline status, file and folder relink, proxies, thumbnails, waveform and file metadata | Verified ingest verification and metadata editing |
+| Advanced editing | Speed, opacity, keyframes, overwrite, insert, eight-level editable nests, live 2–8 camera grid and audio offset estimation | Clock drift correction, timecode sync, time remapping and text-based cuts |
 | Effects and masks | Motion curves, layer effects, tracked rectangle blur | Arbitrary mask shapes, effect order, blending modes, matte routing and stabilization |
 | Color | Contrast, saturation, warmth, brightness and presets | Color space management, HDR, scopes, LUTs, secondary corrections and curves |
 | Sound | Clip gain curves, fades, mixing, silence cuts and output limiter | Mixer buses, routing, EQ, reverb, audio repair and loudness targets |
 | Graphics and captions | Editable titles and local automatic captions | Dedicated subtitle tracks, caption sidecars, shapes and template authoring |
 | Plugins | MCP controls the editor externally | No Adobe plugin host, After Effects link, VST hosting or extension marketplace |
 | Export | MP4 H.264/AAC at 720, 1080 and 2160 short edge with NVENC or CPU | Codec profiles, bitrate choices, queue, stems, HDR, alpha and interchange |
-| Troubleshooting | Recovery, renderer diagnostics, RAM cache management and validation errors | Media diagnostics, relinking and crash reporting |
+| Troubleshooting | Recovery, renderer diagnostics, RAM cache management and validation errors | Media diagnostics and crash reporting |
 | Video effects | See inventory below | Many specialized effects remain |
 | Video transitions | 14 styles including geometric reveals | Specialized transitions remain |
 | Animation presets | Manual keyframe curves | No matching named animation preset library |
@@ -33,8 +33,10 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 
 ## Suggested implementation order
 
+See the [roadmap](ROADMAP.md) for current priorities and the [matrix](FEATURE_MATRIX.md) for individual status.
+
 1. Version 0.7 added simultaneous Source and Program views and variable sequence presets, following v0.4 source marks, linked A/V pairs, sync locks and dynamic tracks. Exact fractional rates and custom raster sizes remain open.
-2. Version 0.8 added bins, relink, proxies, reusable nested sequences and multicam with manual sync. The next major area is color, audio, captions and export.
+2. Version 0.8 added bins, relink, proxies, reusable nested sequences and multicam with manual sync. Version 0.8.1 adds bin trees, recursive search, batch proxies, deeper nests, audio sync and live monitoring.
 3. Color scopes, LUTs, audio processors, caption exchange and expanded export.
 4. Shape masks, stabilization, effect stacks and further transitions.
 5. Collaboration and plugin interfaces. Adobe-hosted services need separate access and compatibility work.

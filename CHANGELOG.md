@@ -2,6 +2,27 @@
 
 The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-edit history did not exist before Git initialization. Historical Windows builds were tested locally. The public tags contain source, not packaged installers.
 
+## v0.8.1 • Media and multicam hardening
+
+- Organize bins up to 16 levels deep. Filter a whole branch, move bins and promote children on deletion. Folder relinking can include subfolders and rejects duplicate matches before making changes.
+- Generate proxies for up to 256 videos per batch with progress and cancellation. Keep editing while encoding. Attach the completed batch as one undo step. Exports still require originals.
+- Nest reusable timelines up to eight levels. Save inside a child and return one level at a time. Validation rejects cycles, excessive expansion and overlapping placements.
+- Estimate camera offsets from shared audio, review confidence and adjust frames. Monitor synchronized moving tiles with Program audio. Cut with the mouse, number keys or MCP. Clients can inspect a live PNG grid and current frame.
+- Added a [roadmap](https://github.com/DSMohamed/FRAME/blob/v0.8.1/ROADMAP.md), [feature matrix](https://github.com/DSMohamed/FRAME/blob/v0.8.1/FEATURE_MATRIX.md), [MCP action inventory](https://github.com/DSMohamed/FRAME/blob/v0.8.1/MCP_COVERAGE.md) and [performance log](https://github.com/DSMohamed/FRAME/blob/v0.8.1/PERFORMANCE.md). The five media tools extend the existing 27-tool contract.
+
+### Fixes and checks
+
+- Earlier proxy work could fail on unrelated timeline changes. Attachment now checks the target assets and timestamps on the latest project. A cancelled or rejected batch leaves prior attachments intact.
+- The first live grid layout let a third tile overlap the controls. The panel now calculates row and column counts. Desktop tests cover tile bounds for every camera count from two to eight.
+- Added checks for recursive relink ambiguity, undoable proxy batches, project migration, nested export, circular edits, known audio offsets, ambiguous tones, live cuts schema drift and upper bounds for the grid, bin tree and nest depth. The benchmark checks both 1080p and 4K exports.
+
+### Compatibility and limits
+
+- FRAME reads schemas 1–7 and writes schema 7. Save older projects as copies. Previous versions cannot open schema 7. Tracks and sequence settings remain shared across nested timelines.
+- Automatic sync examines up to 30 seconds, searches within ±10 seconds of camera 1 and needs common sound. Use manual offsets for weak matches. It does not correct drift. The 12 fps grid may skip late frames. Playback restarts after cuts and stops at the selected segment boundary.
+- Batches encode sequentially. Removing or replacing a target can invalidate a batch. Detaching keeps files on disk. Recursive matching searches up to 32 levels and skips reparse points.
+- Public release is source only under MPL-2.0 with previous notices preserved. FFmpeg and ffprobe remain external. See [setup](https://github.com/DSMohamed/FRAME/blob/v0.8.1/LICENSING.md).
+
 ## v0.8.0 • Media management, nested sequences and multicam
 
 - Organize imported files into named bins, filter by filename, and find unfiled or offline assets. Relink a single file or match a folder of moved originals. An incompatible replacement leaves the project unchanged.

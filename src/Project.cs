@@ -97,7 +97,7 @@ public record Clip
 public partial class Project
 {
     public static readonly string[] Ratios = ["16:9", "9:16", "1:1", "4:5"];
-    public int Version {get; set;} = 6;
+    public int Version {get; set;} = 7;
     public List<Cue> Markers {get;set;}=[];
     public string Name {get;set;} = "Untitled";
     public string Ratio {get;set;} = "16:9";
@@ -107,7 +107,7 @@ public partial class Project
     [JsonIgnore] internal int MinimumDuration;
     [JsonIgnore] public int Duration => Math.Max(MinimumDuration,Clips.Count==0?0:Clips.Max(c=>c.End));
     public Project Clone() => new() {
-        Bins=[..Bins],UseProxies=UseProxies,EditingNest=EditingNest,
+        Bins=[..Bins],UseProxies=UseProxies,EditingNest=EditingNest,NestPath=[..NestPath],
         Parent=Parent?.Select(c=>c with {}).ToList(),
         Nests=Nests.Select(n=>n with {Clips=n.Clips.Select(c=>c with {}).ToList(),Markers=[..n.Markers]}).ToList(),
         Fps=Fps, ShortEdge=ShortEdge, Tracks=[..Tracks], SyncLocks=[..SyncLocks], TrackNames=new(TrackNames), Markers=[..Markers], Name=Name, Ratio=Ratio, Assets=[..Assets], Clips=Clips.Select(c=>c with {}).ToList(), Muted=[..Muted] };
@@ -157,7 +157,7 @@ public partial class Project
     }
     public void Validate(bool files=false)
     {
-        Format.Require(Version==6 && Rates.Contains(Fps) && Sizes.Contains(ShortEdge) && Markers.All(m=>m.Frame>=0 && m.Frame<=MaxFrame && m.Label.Length<=100) && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
+        Format.Require(Version==7 && Rates.Contains(Fps) && Sizes.Contains(ShortEdge) && Markers.All(m=>m.Frame>=0 && m.Frame<=MaxFrame && m.Label.Length<=100) && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
         Format.Require(Assets.Count<=2048 && Clips.Count<=5000, "This project exceeds the clip limit.");
         var ids = new HashSet<string>();
         foreach(var a in Assets)
@@ -178,7 +178,7 @@ public partial class Project
         string full=Path.GetFullPath(path);
         if(DriveInfo.GetDrives().Any(d=>d.Name.Equals(Path.GetPathRoot(full),StringComparison.OrdinalIgnoreCase)))Format.Local(full);
     }
-    void ValidateLayer(HashSet<string> ids,bool child)
+    void ValidateLayer(HashSet<string> ids)
     {
         ValidateSequence();
         foreach(var c in Clips)
@@ -190,7 +190,7 @@ public partial class Project
                 c.Brightness is >=-.5 and <=.5 && c.Saturation is >=0 and <=3 && c.In is >=0 and <=86400 &&
                 c.FadeIn>=0 && c.FadeIn<=60*Fps && c.FadeOut>=0 && c.FadeOut<=60*Fps, "Clip settings outside allowed range.");
             Motion.Validate(c);
-            if(c.NestId!=null){ValidateInstance(c,child);continue;}
+            if(c.NestId!=null){ValidateInstance(c);continue;}
             if(c.Angles.Length!=0)CheckAngles(c);
             if(c.IsTitle)
             {
@@ -227,7 +227,7 @@ public partial class Project
                 p.Assets[i]=a with { Path=Path.Combine(Path.GetDirectoryName(file)!,a.Path) };
         }
         if(p.Version is >=1 and <=4){p.Version=5;p.Fps=30;p.ShortEdge=1080;}
-        if(p.Version==5)p.Version=6;
+        if(p.Version is 5 or 6)p.Version=7;
         p.Validate(true);
         return p;
     }

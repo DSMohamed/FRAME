@@ -28,10 +28,10 @@ Copy-Item work/ggml-base.bin tools/whisper/ggml-base.bin -Force
 ./build.ps1 -Restore
 ./build.ps1
 if(!(Test-Path showcase/Afterglow.frame)){
-    tools/dotnet/dotnet.exe work/debug08/FRAME.dll --make-example
+    tools/dotnet/dotnet.exe work/debug081/FRAME.dll --make-example
     if($LASTEXITCODE){throw "Could not generate example"}
     New-Item -ItemType Directory -Force showcase | Out-Null
-    Copy-Item "work/debug08/Example/*" -Destination showcase -Force
+    Copy-Item "work/debug081/Example/*" -Destination showcase -Force
 }
 ./build.ps1 -Publish
 

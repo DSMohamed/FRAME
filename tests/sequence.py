@@ -3,7 +3,7 @@
 import base64, json, os, pathlib, subprocess as sp, sys, time, uuid, math
 from array import array
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa08")).resolve()
+APP = (ROOT / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa081")).resolve()
 assert APP.parent == ROOT / "work"
 from media_tools import ff, probe
 testname = "Test-" + uuid.uuid4().hex[:7]
@@ -81,7 +81,7 @@ try:
     print(call("launch"),flush=True)
     if state()["dirty"]:call("project",action="save",name=testname+"-recovered")
     call("project",action="example")
-    assert init['serverInfo']['version']=='0.8.0'
+    assert init['serverInfo']['version']=='0.8.1'
     call('project',action='new')
 
     assert {"frame_source","frame_tracks","frame_link"} <= {t["name"] for t in tools}
@@ -173,7 +173,7 @@ try:
     saved=call("project",action="save",name=testname)["fileName"]
     before=doc()
     call("project",action="open",path=saved)
-    assert doc()==before and doc()["version"]==6 and doc()["syncLocks"]==["T"] and doc()["trackNames"]["A3"]=="Voice"
+    assert doc()==before and doc()["version"]==7 and doc()["syncLocks"]==["T"] and doc()["trackNames"]["A3"]=="Voice"
     snaps([0,20])
     movie=render(testname)
     check_preview(movie,[0,20])
@@ -211,7 +211,7 @@ try:
     # Check session-only monitor controls and schema migration on the legacy example.
     assert len(tools)==27 and {"frame_sequence","frame_monitors"} <= {t["name"] for t in tools}
     call("project",action="showcase")
-    assert state()["fps"]==30 and doc()["version"]==6 and doc()["shortEdge"]==1080
+    assert state()["fps"]==30 and doc()["version"]==7 and doc()["shortEdge"]==1080
     call("project",action="new",fps=24,shortEdge=720,ratio="1:1")
     def settings(action="status",**kw):return call("sequence",action=action,**kw)
     def monitors(action="status",**kw):return call("monitors",action=action,**kw)

@@ -136,8 +136,9 @@ public partial class MainWindow : Window
     void Refresh(string label)
     {
         Pause();
+        if(gridClip!=null)DismissClick(null,null);
         ResetWarm();
-        if(label.StartsWith("Opened ")){SourceClose();FrameCache.Clear();currentBin=null;search="";}
+        if(label.StartsWith("Opened ")){proxyStop?.Cancel();SourceClose();FrameCache.Clear();currentBin=null;search="";}
         RefreshSource();TimelineView.MinHeight=29+34*Doc.Tracks.Length;
         ProjectLabel.Text=(Doc.EditingNest is {} child?"▣  "+Doc.Nest(child).Name:Doc.Name)+(edit.Dirty?"  •":"");
         Title=Doc.Name+"  —  FRAME";
@@ -454,6 +455,9 @@ public partial class MainWindow : Window
             else if(Cinema.IsVisible)FullClick(null,null);
             else TimelineView.Focus();
             e.Handled=true;return;
+        }
+        if(gridClip!=null&&!ctrl&&e.Key is >=Key.D1 and <=Key.D8){
+            e.Handled=true;Try(()=>GridCut((int)e.Key-(int)Key.D0+1));return;
         }
         if(Curtain.IsVisible||Keyboard.FocusedElement is TextBox)return;
         if(Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))return;

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using static Frame.Format;
 namespace Frame;
 
-public record MediaBin(string Id,string Name);
+public record MediaBin(string Id,string Name,string? ParentId=null);
 public record Camera(string AssetId,int OffsetFrames=0);
 public record ChildSequence(string Id,string Name,int Length,List<Clip> Clips,List<Cue> Markers);
 
@@ -15,9 +15,22 @@ public partial class Project
     // The normal editor always works on Clips. While inside a child its slot is
     // empty and Parent holds the outer timeline, including in recovery saves.
     public string? EditingNest {get;set;}
+    public List<string> NestPath {get;set;}=[];
+    public IEnumerable<Clip> AllClips()=>Clips.Concat(Parent??[]).Concat(Nests.SelectMany(n=>n.Clips));
+    public IEnumerable<MediaBin> BinPath(string? id)
+    {
+        var seen=new HashSet<string>();
+        while(id!=null){
+            Require(seen.Add(id),"A bin cannot contain itself.");
+            var bin=Bins.Find(b=>b.Id==id)??throw new ArgumentException("Unknown parent bin.");
+            yield return bin;
+            id=bin.ParentId;
+        }
+    }
+    public string BinLabel(MediaBin b)=>string.Join(" / ",BinPath(b.Id).Reverse().Select(x=>x.Name));
     public List<Clip>? Parent {get;set;}
     public ChildSequence Nest(string id)=>Nests.FirstOrDefault(n=>n.Id==id)??throw new ArgumentException("Unknown nested sequence.");
-    public bool References(string id)=>Clips.Concat(Parent??[]).Concat(Nests.SelectMany(n=>n.Clips))
+    public bool References(string id)=>AllClips()
         .Any(c=>c.Media==id||c.Angles.Any(a=>a.AssetId==id));
     Project Layer(List<Clip> clips)
     {
@@ -30,26 +43,49 @@ public partial class Project
         static bool Named(string s)=>!string.IsNullOrWhiteSpace(s)&&s.Length<=60&&!s.Any(char.IsControl);
         bool Unique(string s)=>Regex.IsMatch(s,@"\A[a-z0-9]{1,32}\z")&&ids.Add(s);
         Require(Bins.Count<=256&&Bins.All(b=>Unique(b.Id)&&Named(b.Name))&&
-            Bins.DistinctBy(b=>b.Name,StringComparer.OrdinalIgnoreCase).Count()==Bins.Count,"Choose unique bin names of 1–60 characters.");
+            Bins.GroupBy(b=>b.ParentId).All(g=>g.DistinctBy(b=>b.Name,StringComparer.OrdinalIgnoreCase).Count()==g.Count()),
+            "Choose unique sibling bin names of 1–60 characters.");
+        foreach(var b in Bins)Require(BinPath(b.Id).Count()<=16,"Limit bins to 16 levels.");
         Require(Assets.All(a=>(a.BinId==null||Bins.Any(b=>b.Id==a.BinId))&&(a.ProxyPath==null||a.Kind=="video")),"Invalid bin or proxy.");
         Require(Nests.Count<=128&&Nests.All(n=>Unique(n.Id)&&Named(n.Name)&&n.Length>=1&&n.Length<=MaxFrame)
             &&(Parent==null)==(EditingNest==null)&& (EditingNest==null||Nest(EditingNest).Clips.Count==0),"Invalid nested sequence.");
         Require(Clips.Count+(Parent?.Count??0)+Nests.Sum(n=>n.Clips.Count)<=5000,"Maximum 5,000 clips across timelines.");
         var main=Parent??Clips;
-        Layer(main).ValidateLayer(ids,false);
-        int instances=main.Where(c=>c.NestId!=null).Sum(c=>c.NestId==EditingNest?Clips.Count:Nest(c.NestId!).Clips.Count);
-        Require(main.Count+instances<=20000,"Too many nested layers. Reduce repeated instances.");
+        Require((EditingNest!=null||NestPath.Count==0)&&NestPath.Count<8&&NestPath.Distinct().Count()==NestPath.Count&&
+            NestPath.All(id=>id!=EditingNest&&Nests.Any(n=>n.Id==id)),"Invalid sequence history.");
+        Layer(main).ValidateLayer(ids);
+        // Bound the expanded graph, including repeated and currently unplaced children.
+        var active=new HashSet<string>();
+        var costs=new Dictionary<string,(int Size,int Depth)>();
+        (int Size,int Depth) Cost(List<Clip> clips)
+        {
+            int size=clips.Count,depth=0;
+            foreach(var c in clips){
+                if(c.NestId is not string id)continue;
+                Require(active.Add(id),"Circular sequence reference.");
+                Require(active.Count<=8,"Limit nesting to eight levels.");
+                if(!costs.TryGetValue(id,out var sub))
+                    costs[id]=sub=Cost(id==EditingNest?Clips:Nest(id).Clips);
+                active.Remove(id);
+                size+=sub.Size;
+                depth=Math.Max(depth,1+sub.Depth);
+                Require(depth<=8&&size<=20000,"Limit nesting to eight levels and 20,000 expanded clips.");
+            }
+            return (size,depth);
+        }
+        Cost(main);
         foreach(var n in Nests){
             var layer=Layer(n.Id==EditingNest?Clips:n.Clips);
             Require(layer.Duration<=n.Length,"Edit exceeds the child duration. Resize the nest first.");
             Require(n.Markers.All(m=>m.Frame>=0&&m.Frame<=MaxFrame&&m.Label.Length<=100),"Invalid markers.");
-            layer.ValidateLayer(ids,true);
+            layer.ValidateLayer(ids);
+            Require(Cost(layer.Clips).Depth<8,"Limit nesting to eight levels.");
         }
     }
-    void ValidateInstance(Clip c,bool child)
+    void ValidateInstance(Clip c)
     {
-        Require(!child&&c.Track[0]=='V'&&c.Media==null&&c.Link==null&&c.Angles.Length==0&&!c.VideoOnly,
-            "Nests occupy a video track in the main timeline only.");
+        Require(c.Track[0]=='V'&&c.Media==null&&c.Link==null&&c.Angles.Length==0&&!c.VideoOnly,
+            "Nests occupy a video track.");
         Require(c.Speed==1&&Math.Abs(c.In*Fps-Frames(c.In))<.001&&Frames(c.In)+c.Length<=Nest(c.NestId!).Length,
             "Trim inside the child duration at normal speed.");
         Require(c.Opacity==1&&c.Gain==1&&c.Zoom==1&&c.X==0&&c.Y==0&&c.Saturation==1&&c.Brightness==0&&
@@ -58,10 +94,9 @@ public partial class Project
     }
     public Clip MakeNest(string name,string[] selected,string? track)
     {
-        Require(EditingNest==null&&selected.Length>0,"Select clips in the main sequence.");
+        Require(selected.Length>0,"Select clips to nest.");
         var group=selected.Select(Find).ToHashSet();
         foreach(var c in group.ToArray())if(Partner(c) is {} mate)group.Add(mate);
-        Require(group.All(c=>c.NestId==null),"Open an existing nest to edit its contents.");
         int start=group.Min(c=>c.Start),len=group.Max(c=>c.End)-start;
         var children=Clips.Where(group.Contains).Select(c=>c with {Start=c.Start-start}).ToList();
         Clips.RemoveAll(group.Contains);
@@ -71,7 +106,6 @@ public partial class Project
     }
     public Clip PlaceNest(ChildSequence n,int? at,string? track)
     {
-        Require(EditingNest==null,"Return to the main sequence first.");
         track??=DefaultTrack('V');
         var c=new Clip{NestId=n.Id,Start=at??TrackEnd(track),Length=n.Length,Track=track};
         Clips.Add(c);
@@ -79,16 +113,29 @@ public partial class Project
     }
     public void EnterNest(ChildSequence n)
     {
-        Require(EditingNest==null,"Return to the main sequence first.");
-        Parent=Clips;EditingNest=n.Id;
+        Require(n.Id!=EditingNest&&!NestPath.Contains(n.Id)&&NestPath.Count<7,"Close the active sequence or its parents before opening this sequence.");
+        if(EditingNest!=null){
+            NestPath.Add(EditingNest);
+            StoreChild();
+        }else Parent=Clips;
+        EditingNest=n.Id;
         Nests[Nests.IndexOf(n)]=n with {Clips=[],Markers=Markers};
         Clips=n.Clips;Markers=n.Markers;
     }
-    public void LeaveNest()
+    void StoreChild()
     {
         var n=Nest(EditingNest??throw new ArgumentException("Already on the main sequence."));
         Nests[Nests.IndexOf(n)]=n with {Clips=Clips,Markers=Markers};
-        Clips=Parent!;Parent=null;EditingNest=null;Markers=n.Markers;
+        EditingNest=null;Markers=n.Markers;
+    }
+    public void LeaveNest()
+    {
+        StoreChild();
+        Clips=Parent!;Parent=null;
+        if(NestPath.Count>0){
+            string id=NestPath[^1];NestPath.RemoveAt(NestPath.Count-1);
+            EnterNest(Nest(id));
+        }
     }
     // Intersect the instance's source window with each child. No media is baked.
     IEnumerable<Clip> Contents(Clip instance,bool render)
@@ -105,7 +152,6 @@ public partial class Project
                 if(!links.TryGetValue(link,out var newId))links[link]=newId=Id();
                 copy.Link=newId;
             }
-            if(render)copy.Track+=":"+instance.Id;
             yield return copy;
         }
     }
@@ -119,18 +165,19 @@ public partial class Project
         var view=Layer([]);
         view.MinimumDuration=Duration;
         var tracks=new List<string>();
-        var rows=Clips.ToLookup(c=>c.Track);
-        foreach(string track in Tracks){
-            tracks.Add(track);
-            if(Muted.Contains(track))continue;
-            foreach(var c in rows[track]){
-                if(c.NestId==null){view.Clips.Add(c);continue;}
-                var parts=Contents(c,true).Where(x=>!Muted.Contains(x.Track.Split(':')[0])).ToList();
-                var used=parts.Select(x=>x.Track).ToHashSet();
-                tracks.AddRange(Tracks.Select(t=>t+":"+c.Id).Where(used.Contains));
-                view.Clips.AddRange(parts);
+        void Expand(IEnumerable<Clip> clips,string suffix)
+        {
+            var rows=clips.ToLookup(c=>c.Track);
+            foreach(string track in Tracks){
+                if(Muted.Contains(track)||!rows.Contains(track))continue;
+                tracks.Add(track+suffix);
+                foreach(var c in rows[track]){
+                    if(c.NestId!=null)Expand(Contents(c,true),":"+c.Id);
+                    else view.Clips.Add(suffix==""?c:c with {Track=track+suffix});
+                }
             }
         }
+        Expand(Clips,"");
         view.Tracks=tracks.ToArray();
         var needed=view.Clips.Select(c=>c.Media).OfType<string>().ToHashSet();
         view.Assets=Assets.Select(a=>!master&&UseProxies&&needed.Contains(a.Id)&&a.ProxyReady?a with {Path=a.ProxyPath!}:a).ToList();

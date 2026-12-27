@@ -36,6 +36,17 @@ public partial class MainWindow
             edit.Commit("Multicam QA",scene,camera.Id);
             Seek(32);CutCamera(camera,2);Seek(54);
             await Task.Delay(550);
+            for(int count=2;count<=8;count++){
+                var panel=AnglePanel(count);
+                for(int i=0;i<count;i++)panel.Children.Add(new System.Windows.Controls.Button{Height=168});
+                panel.Measure(new Size(800,1000));
+                panel.Arrange(new Rect(0,0,800,panel.DesiredSize.Height));
+                foreach(UIElement tile in panel.Children){
+                    var bottom=tile.TranslatePoint(new Point(0,tile.RenderSize.Height),panel).Y;
+                    Format.Require(bottom<=panel.RenderSize.Height&&tile.RenderSize.Height>=168,"Clipped camera tile");
+                }
+            }
+            Log("Grid layout 2–8 passed");
             CameraGrid(edit.Active!);await Task.Delay(1800);Capture("multicam");DismissClick(null,null);
             OpenDemo();await Task.Delay(350);
             LicenseDialog();Capture("licenses");DismissClick(null,null);
