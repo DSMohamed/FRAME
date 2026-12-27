@@ -33,10 +33,17 @@ public partial class Project
         int old=Fps;
         Fps=rate;
         int Map(int n)=>ConvertFrame(n,old);
-        Markers=Markers.Select(m=>m with {Frame=Map(m.Frame)}).ToList();
-        Require(Markers.DistinctBy(m=>m.Frame).Count()==Markers.Count,"Two markers would share a frame. Move one first.");
-        foreach(var c in Clips)
+        List<Cue> RetimeMarkers(List<Cue> markers){
+            var moved=markers.Select(m=>m with {Frame=Map(m.Frame)}).ToList();
+            Require(moved.DistinctBy(m=>m.Frame).Count()==moved.Count,"Two markers would share a frame. Move one first.");
+            return moved;
+        }
+        Markers=RetimeMarkers(Markers);
+        Nests=Nests.Select(n=>n with {Length=Map(n.Length),Markers=RetimeMarkers(n.Markers)}).ToList();
+        foreach(var c in Clips.Concat(Parent??[]).Concat(Nests.SelectMany(n=>n.Clips)))
         {
+            if(c.NestId!=null)c.In=Frames(c.In)/(double)Fps;
+            if(c.Angles.Length!=0)c.Angles=c.Angles.Select(a=>a with {OffsetFrames=Map(a.OffsetFrames)}).ToArray();
             int start=Map(c.Start),length=Map(c.End)-start;
             Require(length>0,"A clip would be shorter than one frame. Lengthen it first.");
             c.Keys=c.Keys.Select(k=>{

@@ -10,7 +10,7 @@ static class Engine
     public static int ReadAhead=8;
     public static long GpuFrames,CpuFrames;
     public static string Backend=>Mode!="cpu"&&NativeRenderer.Available?"d3d11":"cpu";
-    public static string Route(Project p)=>Motion.Active(p)?Backend:"ffmpeg";
+    public static string Route(Project p)=>Motion.Active(p.RenderView(false))?Backend:"ffmpeg";
     public static object Info(Project p)=>new{mode=Mode,backend=Backend,route=Route(p),
         adapter=NativeRenderer.Adapter,gpuAvailable=NativeRenderer.Available,error=NativeRenderer.Error,
         gpuFrames=Interlocked.Read(ref GpuFrames),cpuFrames=Interlocked.Read(ref CpuFrames),
@@ -31,8 +31,8 @@ static class FrameCache
     public static int LimitMB {get;private set;}=256;
     const long MB=1024*1024;
     static readonly ConditionalWeakTable<Asset,System.Collections.Concurrent.ConcurrentDictionary<int,Project>> sources=new();
-    public static Project Source(Asset asset,int fps)=>sources.GetOrCreateValue(asset).GetOrAdd(fps,rate=>{
-        var p=new Project{Fps=rate,Assets=[asset],Ratio=Project.NearestRatio(asset)};
+    public static Project Source(Asset asset,int fps,bool proxies)=>sources.GetOrCreateValue(asset).GetOrAdd(proxies?fps:-fps,_=>{
+        var p=new Project{Fps=fps,UseProxies=proxies,Assets=[asset],Ratio=Project.NearestRatio(asset)};
         p.Insert(asset.Id);
         return p;
     });
@@ -56,9 +56,10 @@ static class FrameCache
         hash.Add(NativeRenderer.Error);
         foreach(var asset in p.Assets)
         {
-            var f=new FileInfo(asset.Path);
-            hash.Add(f.LastWriteTimeUtc.Ticks);
-            hash.Add(f.Exists?f.Length:-1);
+            var f=new FileInfo(p.UseProxies&&asset.ProxyReady?asset.ProxyPath!:asset.Path);
+            hash.Add(f.FullName);
+            if(f.Exists){hash.Add(f.LastWriteTimeUtc.Ticks);hash.Add(f.Length);}
+            else hash.Add(-1L);
         }
         return new(ids.GetValue(p,_=>new Identity()).Id,epoch,hash.ToHashCode());
     }
@@ -104,7 +105,7 @@ static class FrameCache
         var key=await Task.Run(()=>Capture(p),ct).ConfigureAwait(false);
         if(Get(key,frame,height,false) is {} cached)return cached;
         if(delay>0)await Task.Delay(delay,ct).ConfigureAwait(false);
-        var bytes=await Media.RenderPreview(p,frame,height,ct).ConfigureAwait(false);
+        var bytes=await Media.RenderPreview(p.RenderView(false),frame,height,ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         Store(key,frame,height,false,bytes);
         return bytes;

@@ -51,8 +51,10 @@ public partial class MainWindow
             Inspector.Children.Add(Label($"Duration     {Doc.TC(Doc.Duration)}\nMedia          {Doc.Assets.Count} files\nPlayback     {Doc.Fps} fps"));
             return;
         }
+        if(c.NestId!=null){NestInspector(c);return;}
+        if(c.Angles.Length>0)Inspector.Children.Add(ActionButton("Multicam   ·   Switch angle",()=>CameraGrid(c)));
         if(c.Track.StartsWith('A')&&inspectorTab>1)inspectorTab=0;
-        var tabs=new Grid{Margin=new Thickness(-4,-5,-4,10)};
+        var tabs=new Grid{Margin=new Thickness(-4,c.Angles.Length==0?-5:5,-4,10)};
         var headings=new[]{"Clip","Motion","Effects","Transitions"};
         for(int index=0;index<(c.Track.StartsWith('A')?2:4);index++)
         {
@@ -295,13 +297,14 @@ public partial class MainWindow
     {
         Require(!rendering,"An export is already running.");
         Require(Doc.Duration>0,"Add clips to the timeline first.");
+        var master=Doc.RenderView(true);
         Pause();
         StopWarm();
         exportStop?.Dispose(); exportStop=new();
         exportState="rendering";exportPath=file;exportError="";progressValue=0;
         ExportLabel.Text="0%  ·  Cancel";
         Status("Rendering "+file);
-        exportTask=Render(Doc.Clone(),file,height,gpu,overwrite,exportStop.Token);
+        exportTask=Render(master,file,height,gpu,overwrite,exportStop.Token);
     }
     async Task Render(Project snapshot,string file,int height,bool gpu,bool overwrite,CancellationToken ct)
     {

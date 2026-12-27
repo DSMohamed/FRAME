@@ -2,6 +2,7 @@
 """Verify the source tree, local Windows package, installer and pre-launch MCP report."""
 import hashlib
 import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -11,9 +12,9 @@ import tempfile
 from media_tools import ff, probe
 
 root = Path(__file__).resolve().parents[1]
-app = (root / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa07")).resolve()
+app = (root / "work" / (sys.argv[1] if len(sys.argv)>1 else "qa08")).resolve()
 assert app.parent == root / "work"
-version = "0.7.0"
+version = "0.8.0"
 os.environ["DOTNET_ROOT"] = str(root / "tools" / "dotnet")
 
 def digest(path):
@@ -71,6 +72,18 @@ response=sp.check_output([app/"FRAME.exe","--mcp"],input=requests.encode(),timeo
 init,listing,report=[json.loads(line)["result"] for line in response.splitlines()]
 assert init["serverInfo"]["version"]==version
 assert any(t["name"]=="frame_licenses" and t["annotations"]["readOnlyHint"] for t in listing["tools"])
+# Keep the published tool inventory and JSON argument examples in sync.
+guide=(root/"README.md").read_text(encoding="utf-8")
+catalog={t["name"]:t["inputSchema"] for t in listing["tools"]}
+table=guide.split("| Tool | Purpose |")[1].split("\n\n")[0]
+assert sorted(re.findall(r"^\| (frame_\w+) \|",table,re.M))==sorted(catalog)
+for tool,example in re.findall(r"^\| `?(frame_\w+)`? \| `(\{.*?\})` \|",guide,re.M):
+    args=json.loads(example)
+    schema=catalog[tool]
+    assert set(schema["required"])<=set(args)<=set(schema["properties"]),tool
+    for key,value in args.items():
+        choices=schema["properties"][key].get("enum")
+        assert choices is None or value in choices,(tool,key)
 data=json.loads(report["content"][0]["text"])
 assert data["version"]==version and data["license"]=="MPL-2.0"
 assert data["source"]=="https://github.com/DSMohamed/FRAME/tree/v"+version

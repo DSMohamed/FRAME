@@ -41,7 +41,7 @@ public partial class MainWindow
                 case "format":p.Ratio=Get(o,"ratio");continue;
                 case "remove_asset":
                     var src=p.Source(Get(o,"assetId"));
-                    Require(!p.Clips.Any(x=>x.Media==src.Id),"Asset still in use.");p.Assets.Remove(src);continue;
+                    Require(!p.References(src.Id),"Asset still in use.");p.Assets.Remove(src);continue;
                 default:throw new ArgumentException("Unknown operation.");
             }
             var old=c with {};
@@ -70,7 +70,7 @@ public partial class MainWindow
         }
         PipeStatus.Text="MCP connected";
         if(tool=="frame_status")return Mcp.Text(new{edit.Revision,edit.Dirty,edit.FileName,edit.Selected,edit.CanUndo,edit.CanRedo,playing=playback.Playing,playhead=edit.Head,
-            fps=Doc.Fps,sequence=SequenceInfo(),monitors=MonitorInfo(),durationFrames=Doc.Duration,project=Doc,engine=EngineStatus(),source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version=Licensing.Version});
+            library=LibraryInfo(),proxyJob=ProxyStatus(),fps=Doc.Fps,sequence=SequenceInfo(),monitors=MonitorInfo(),durationFrames=Doc.Duration,project=Doc,engine=EngineStatus(),source=SourceInfo(),export=ExportState(),speech=speechState,tracking=TrackingInfo(false),version=Licensing.Version});
         if(tool=="frame_engine"&&Get(o,"action")=="status")return EngineCommand(o);
         if(tool=="frame_motion_info")return MotionDetails(o);
         if(tool=="frame_track"&&Get(o,"action") is "reference" or "status" or "cancel")return await TrackCommand(o);
@@ -87,7 +87,7 @@ public partial class MainWindow
             {
                 var a=p.Source(asset);
                 Require(a.Kind!="audio","Choose a visual asset.");
-                p=FrameCache.Source(a,p.Fps);
+                p=FrameCache.Source(a,p.Fps,p.UseProxies);
                 if(!o.TryGetProperty("frames",out _))frames=[0];
             }
             Require(frames.Length is >0 and <=6 && frames.All(n=>n>=0&&n<p.Duration),"Request 1–6 frames inside the sequence.");
@@ -104,6 +104,11 @@ public partial class MainWindow
         if(Int(o,"revision") is int expected)Require(expected==edit.Revision,"Revision changed. Refresh frame_status before editing.");
         switch(tool)
         {
+            case "frame_bins":return BinCommand(o);
+            case "frame_relink":return await RelinkCommand(o);
+            case "frame_proxy":return await ProxyCommand(o);
+            case "frame_nest":return NestCommand(o);
+            case "frame_multicam":return await CameraCommand(o);
             case "frame_sequence":return await SequenceCommand(o);
             case "frame_monitors":return await MonitorCommand(o);
             case "frame_engine":return EngineCommand(o);

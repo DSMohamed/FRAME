@@ -2,6 +2,27 @@
 
 The v0.1 and v0.2 commits reconstruct saved source snapshots. The original per-edit history did not exist before Git initialization. Historical Windows builds were tested locally. The public tags contain source, not packaged installers.
 
+## v0.8.0 • Media management, nested sequences and multicam
+
+- Organize imported files into named bins, filter by filename, and find unfiled or offline assets. Relink a single file or match a folder of moved originals. An incompatible replacement leaves the project unchanged.
+- Generate H.264 proxies with 640, 960 or 1280 pixel maximum long edges, attach an existing proxy, toggle preview routing and cancel generation. Offline assets remain editable. Export checks required originals before starting.
+- Nest clips and linked partners, reopen the child timeline, place it multiple times or unpack one placement. Edits in the child propagate to all instances. Rate changes now include child timelines and camera offsets.
+- Cut between 2–8 cameras with manual sync offsets, a synchronized still grid, 1–8 shortcuts and optional continuous master audio. Replace a segment's angle or flatten it to an ordinary video clip.
+- The [v0.8 guide](https://github.com/DSMohamed/FRAME/blob/v0.8.0/README.md#media-and-assembly-commands) covers five new MCP tools. The server exposes 27 tools including `frame_bins`, `frame_relink`, `frame_proxy`, `frame_nest` and `frame_multicam`.
+
+### Fixes and verification
+
+- A cold Windows launch exceeded the previous 20-second connection window under memory pressure. MCP now waits up to 75 seconds for a newly started editor. A split nest triggered an invalid thumbnail lookup. Thumbnail requests now skip containers.
+- Added an isolated library suite with generated color and audio fixtures. It checks filtering, missing media, stale revisions, proxy encoding, original-only export, frame-accurate angle changes, child edits, save and reopen, unpacking and rollback. It also covers split placements and frame-rate conversion inside a nest.
+- Desktop checks include the bin browser, media actions, nesting and camera grid. The project guide includes a screenshot of the sample multicam edit.
+
+### Compatibility and limits
+
+- Save older projects as copies. FRAME reads schemas 1–6 and saves schema 6. Earlier builds cannot read the new files.
+- Bins are flat. Folder matching is nonrecursive. One proxy is generated at a time. Keep the project unchanged during generation. Detaching keeps the file on disk. Thumbnails, tracking, speech and export use originals.
+- Nests support one level and share track settings. Apply effects inside the child. Camera sync uses manual offsets, and the angle grid shows stills. Keyboard cuts restart playback. Master audio remains a separate clip.
+- The public release contains source under MPL-2.0 with existing asset and third-party notices. FFmpeg and ffprobe stay external. See [licensing and setup](https://github.com/DSMohamed/FRAME/blob/v0.8.0/LICENSING.md).
+
 ## v0.7.0 • Sequence settings and dual monitors
 
 - Open **Sequence settings** from the Program ratio button. Choose 24, 25, 30, 48, 50 or 60 fps, four aspect ratios and a 720, 1080 or 2160 pixel short edge. Open a video in Source and use **Match Source** to select the closest presets.

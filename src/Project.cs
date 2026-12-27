@@ -31,6 +31,11 @@ public static class Format
 public record Asset
 {
     public string Id {get;init;} = Format.Id();
+    public string? BinId {get;init;}
+    public string? ProxyPath {get;init;}
+    public long ProxyStamp {get;init;}
+    [JsonIgnore] public bool Online=>File.Exists(Path);
+    [JsonIgnore] public bool ProxyReady=>ProxyPath!=null&&File.Exists(ProxyPath)&&(!Online||File.GetLastWriteTimeUtc(Path).Ticks==ProxyStamp);
     public string Path {get;init;} = "";
     public string Kind {get;init;} = "video";
     public bool Audio {get;init;}
@@ -46,6 +51,8 @@ public record Clip
 {
     public string Id {get;set;} = Format.Id();
     public string? Link {get;set;}
+    public string? NestId {get;set;}
+    public Camera[] Angles {get;set;}=[];
     public bool VideoOnly {get;set;}
     public string? Media {get;set;}
     public string Track {get;set;} = "V1";
@@ -77,11 +84,11 @@ public record Clip
         if(delta!=0 && Keys.Length>0) Keys=Keys.Select(k=>k with {Frame=k.Frame+delta}).ToArray();
     }
     [JsonIgnore] public int End => Start + Length;
-    [JsonIgnore] public bool IsTitle => Track == "T";
+    [JsonIgnore] public bool IsTitle => Track == "T" || Track.StartsWith("T:");
     public void TrimLeft(int at,int fps)
     {
         ShiftKeys(Start-at);
-        if (Media != null) In = Math.Max(0, In + (at - Start) * Speed / fps);
+        if (Media != null || NestId!=null) In = Math.Max(0, In + (at - Start) * Speed / fps);
         Length -= at - Start;
         Start = at;
     }
@@ -90,18 +97,24 @@ public record Clip
 public partial class Project
 {
     public static readonly string[] Ratios = ["16:9", "9:16", "1:1", "4:5"];
-    public int Version {get; set;} = 5;
+    public int Version {get; set;} = 6;
     public List<Cue> Markers {get;set;}=[];
     public string Name {get;set;} = "Untitled";
     public string Ratio {get;set;} = "16:9";
     public List<Asset> Assets {get;set;} = [];
     public List<Clip> Clips {get;set;} = [];
     public List<string> Muted {get;set;} = [];
-    [JsonIgnore] public int Duration => Clips.Count == 0 ? 0 : Clips.Max(c => c.End);
-    public Project Clone() => new() { Fps=Fps, ShortEdge=ShortEdge, Tracks=[..Tracks], SyncLocks=[..SyncLocks], TrackNames=new(TrackNames), Markers=[..Markers], Name=Name, Ratio=Ratio, Assets=[..Assets], Clips=Clips.Select(c=>c with {}).ToList(), Muted=[..Muted] };
+    [JsonIgnore] internal int MinimumDuration;
+    [JsonIgnore] public int Duration => Math.Max(MinimumDuration,Clips.Count==0?0:Clips.Max(c=>c.End));
+    public Project Clone() => new() {
+        Bins=[..Bins],UseProxies=UseProxies,EditingNest=EditingNest,
+        Parent=Parent?.Select(c=>c with {}).ToList(),
+        Nests=Nests.Select(n=>n with {Clips=n.Clips.Select(c=>c with {}).ToList(),Markers=[..n.Markers]}).ToList(),
+        Fps=Fps, ShortEdge=ShortEdge, Tracks=[..Tracks], SyncLocks=[..SyncLocks], TrackNames=new(TrackNames), Markers=[..Markers], Name=Name, Ratio=Ratio, Assets=[..Assets], Clips=Clips.Select(c=>c with {}).ToList(), Muted=[..Muted] };
     public Clip Find(string? id) => Clips.FirstOrDefault(c=>c.Id==id) ?? throw new InvalidOperationException("Select an existing clip.");
     public Asset Source(string? id) => Assets.FirstOrDefault(a=>a.Id==id) ?? throw new InvalidOperationException("Media not found.");
-    public string Label(Clip c) => c.IsTitle ? c.Text.ReplaceLineEndings(" ") : Source(c.Media).Name;
+    public string Label(Clip c) => c.NestId!=null?"▣  "+Nest(c.NestId).Name:
+        c.Angles.Length>0?$"CAM {Array.FindIndex(c.Angles,x=>x.AssetId==c.Media)+1}  ·  {Source(c.Media).Name}":c.IsTitle ? c.Text.ReplaceLineEndings(" ") : Source(c.Media).Name;
     public int TrackEnd(string track) => Clips.Where(c=>c.Track==track).Select(c=>c.End).DefaultIfEmpty().Max();
     public (int Width,int Height) Dimensions(int height) => Ratio switch
     {
@@ -144,16 +157,30 @@ public partial class Project
     }
     public void Validate(bool files=false)
     {
-        ValidateSequence();
-        Format.Require(Version==5 && Rates.Contains(Fps) && Sizes.Contains(ShortEdge) && Markers.All(m=>m.Frame>=0 && m.Frame<=MaxFrame && m.Label.Length<=100) && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
+        Format.Require(Version==6 && Rates.Contains(Fps) && Sizes.Contains(ShortEdge) && Markers.All(m=>m.Frame>=0 && m.Frame<=MaxFrame && m.Label.Length<=100) && Ratios.Contains(Ratio) && !string.IsNullOrWhiteSpace(Name) && Name.Length<=120,"Invalid project settings.");
         Format.Require(Assets.Count<=2048 && Clips.Count<=5000, "This project exceeds the clip limit.");
         var ids = new HashSet<string>();
         foreach(var a in Assets)
         {
             Format.Require(Regex.IsMatch(a.Id,"^[a-z0-9]{1,32}$") && ids.Add(a.Id) && a.Kind is "image" or "video" or "audio" &&
                 a.SourceFps>=0 && double.IsFinite(a.SourceFps) && a.Duration is >=0 and <=86400 && a.Width is >=0 and <=32768 && a.Height is >=0 and <=32768, "Invalid media entry.");
-            if(files) CheckPath(a.Path);
+            if(files){
+                CheckReference(a.Path);
+                if(a.ProxyPath!=null)CheckReference(a.ProxyPath);
+            }
         }
+        ValidateLibrary(ids);
+    }
+    static void CheckReference(string path)
+    {
+        Format.Require(Media.Extensions.Contains(Path.GetExtension(path)),"Unsupported media extension.");
+        Format.Require(Regex.IsMatch(path,@"^[A-Za-z]:[\\/]")&&!path[2..].Contains(':'),"Use local media references.");
+        string full=Path.GetFullPath(path);
+        if(DriveInfo.GetDrives().Any(d=>d.Name.Equals(Path.GetPathRoot(full),StringComparison.OrdinalIgnoreCase)))Format.Local(full);
+    }
+    void ValidateLayer(HashSet<string> ids,bool child)
+    {
+        ValidateSequence();
         foreach(var c in Clips)
         {
             Format.Require(Regex.IsMatch(c.Id,"^[a-z0-9]{1,32}$") && ids.Add(c.Id) && Tracks.Contains(c.Track),"Invalid clip or track.");
@@ -163,6 +190,8 @@ public partial class Project
                 c.Brightness is >=-.5 and <=.5 && c.Saturation is >=0 and <=3 && c.In is >=0 and <=86400 &&
                 c.FadeIn>=0 && c.FadeIn<=60*Fps && c.FadeOut>=0 && c.FadeOut<=60*Fps, "Clip settings outside allowed range.");
             Motion.Validate(c);
+            if(c.NestId!=null){ValidateInstance(c,child);continue;}
+            if(c.Angles.Length!=0)CheckAngles(c);
             if(c.IsTitle)
             {
                 Format.Require(c.Media==null && !string.IsNullOrWhiteSpace(c.Text) && c.Text.Length<=500 &&
@@ -198,6 +227,7 @@ public partial class Project
                 p.Assets[i]=a with { Path=Path.Combine(Path.GetDirectoryName(file)!,a.Path) };
         }
         if(p.Version is >=1 and <=4){p.Version=5;p.Fps=30;p.ShortEdge=1080;}
+        if(p.Version==5)p.Version=6;
         p.Validate(true);
         return p;
     }

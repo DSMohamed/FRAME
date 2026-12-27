@@ -294,7 +294,7 @@ public static class Media
         Require(p.Duration>0,"Place a clip on the timeline first.");
         Require(height is 720 or 1080 or 2160, "Use 720, 1080 or 2160.");
         Require(Path.GetExtension(Local(path)).Equals(".mp4",StringComparison.OrdinalIgnoreCase),"Output must be MP4.");
-        Require(!p.Assets.Any(x=>x.Path.Equals(path,StringComparison.OrdinalIgnoreCase)), "Choose a name different from the source.");
+        Require(!p.Assets.Any(x=>x.Path.Equals(path,StringComparison.OrdinalIgnoreCase)||string.Equals(x.ProxyPath,path,StringComparison.OrdinalIgnoreCase)), "Choose a name different from the source.");
         Require(overwrite||!File.Exists(path),"File already exists. Choose another name.");
         string tmp=Path.Combine(Path.GetDirectoryName(path)!,".frame-"+Id()+".mp4");
         var parts=Parts(p,0);

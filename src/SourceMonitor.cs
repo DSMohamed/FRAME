@@ -85,7 +85,7 @@ public partial class MainWindow
     {
         if(playback.Playing)Pause();
         sourcePlayer.Stop();
-        reel=FrameCache.Source(a,Doc.Fps);sourceActive=true;
+        reel=FrameCache.Source(a,Doc.Fps,Doc.UseProxies);sourceActive=true;
         sourceImage.Source=null;
         markIn=0;markOut=reel.Duration-1;
         routing=a.Kind=="audio"?"audio":a.Audio?"both":"video";
@@ -95,11 +95,14 @@ public partial class MainWindow
     void RefreshSource()
     {
         if(LoadedAsset is not {} a)return;
-        if(!Doc.Assets.Contains(a)){SourceClose();return;}
-        if(reel!.Fps!=Doc.Fps){
+        var current=Doc.Assets.Find(x=>x.Id==a.Id);
+        if(current==null){SourceClose();return;}
+        if(current.Path!=a.Path||current.Duration!=a.Duration){SourceOpen(current);return;}
+        if(reel!.Fps!=Doc.Fps||reel.UseProxies!=Doc.UseProxies||current!=a){
+            a=current;
             int old=reel.Fps;
             bool throughEnd=markOut==reel.Duration-1;
-            reel=FrameCache.Source(a,Doc.Fps);
+            reel=FrameCache.Source(a,Doc.Fps,Doc.UseProxies);
             int Remap(int f)=>Math.Clamp(Doc.ConvertFrame(f,old),0,reel.Duration-1);
             markIn=Remap(markIn);
             markOut=throughEnd?reel.Duration-1:Math.Clamp(Doc.ConvertFrame(markOut+1,old)-1,markIn,reel.Duration-1);

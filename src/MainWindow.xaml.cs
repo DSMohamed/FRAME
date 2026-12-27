@@ -55,11 +55,11 @@ public partial class MainWindow : Window
         edit.Changed+=Refresh;
         Loaded+=LoadedEditor;
         Closing+=async (_,e)=>{
-            if(closing){e.Cancel=rendering||analyzing||tracking;return;}
+            if(closing){e.Cancel=rendering||analyzing||tracking||proxyBusy;return;}
             if(exportTask!=null&&!exportTask.IsCompleted && MessageBox.Show(this,"Cancel the current export and exit?","FRAME",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}
             if(!CanReplace()){e.Cancel=true;return;}
             closing=true;
-            bool wait=rendering||analyzing||tracking;
+            bool wait=rendering||analyzing||tracking||proxyBusy;
             if(wait){e.Cancel=true;IsEnabled=false;}
             exportStop?.Cancel();
             StopWarm();lifetime.Cancel();playback.Stop();sourcePlayer.Stop();
@@ -67,7 +67,7 @@ public partial class MainWindow : Window
             if(wait)
             {
                 await Task.Yield();
-                try{await Task.WhenAll(exportTask??Task.CompletedTask,speechTask??Task.CompletedTask,trackTask??Task.CompletedTask);}catch{}
+                try{await Task.WhenAll(exportTask??Task.CompletedTask,speechTask??Task.CompletedTask,trackTask??Task.CompletedTask,proxyTask??Task.CompletedTask);}catch{}
                 Close();
             }
         };
@@ -137,9 +137,9 @@ public partial class MainWindow : Window
     {
         Pause();
         ResetWarm();
-        if(label.StartsWith("Opened ")){SourceClose();FrameCache.Clear();}
+        if(label.StartsWith("Opened ")){SourceClose();FrameCache.Clear();currentBin=null;search="";}
         RefreshSource();TimelineView.MinHeight=29+34*Doc.Tracks.Length;
-        ProjectLabel.Text=Doc.Name+(edit.Dirty?"  •":"");
+        ProjectLabel.Text=(Doc.EditingNest is {} child?"▣  "+Doc.Nest(child).Name:Doc.Name)+(edit.Dirty?"  •":"");
         Title=Doc.Name+"  —  FRAME";
         RateLabel.Text=$"{Doc.Fps} fps";
         RatioButton.Content=Doc.Ratio+"  ▾";
@@ -154,7 +154,7 @@ public partial class MainWindow : Window
         if(TimelineView.Fitted)TimelineView.Fit();else TimelineView.UpdateRange();
         Clock(false);
         playback.Seek(Doc,edit.Head,true);
-        Status(label);
+        Status(Doc.Assets.Any(a=>!a.Online)?label+"   ·   Offline media — open Bins to relink":label);
         try
         {
             if(edit.Dirty)Atomic(Storage.Recovery,Doc.Serialize());
@@ -327,7 +327,7 @@ public partial class MainWindow : Window
             {
                 Status($"Reading {Path.GetFileName(path)}…");
                 var a=p.Assets.FirstOrDefault(x=>x.Path.Equals(path,StringComparison.OrdinalIgnoreCase));
-                if(a==null){a=await Media.Probe(path,lifetime.Token);p.Assets.Add(a);}
+                if(a==null){a=(await Media.Probe(path,lifetime.Token)) with {BinId=p.Bins.FirstOrDefault(b=>b.Id==currentBin)?.Id};p.Assets.Add(a);}
                 found.Add(a);
                 if(append)p.Insert(a.Id);
             }
@@ -371,13 +371,14 @@ public partial class MainWindow : Window
     }
     void RenderBin()
     {
+        RefreshLibraryBar();
         AssetCount.Text=Doc.Assets.Count.ToString();
         EmptyBin.Visibility=Doc.Assets.Count==0?Visibility.Visible:Visibility.Collapsed;
         Bin.Children.Clear();
         foreach(var key in TimelineView.Thumbs.Keys.ToArray())
             if(!Doc.Assets.Any(a=>key.Split(':')[0]==a.Id))
             {TimelineView.Thumbs.Remove(key);thumbnailJobs.Remove(key);}
-        foreach(var a in Doc.Assets)
+        foreach(var a in Doc.Assets.Where(VisibleAsset))
         {
             var g=new Grid{Margin=new Thickness(7,7,6,7)};
             g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(Math.Clamp(Width*.054,66,95))});
@@ -386,19 +387,19 @@ public partial class MainWindow : Window
             var thumb=new Border{Height=49,CornerRadius=new CornerRadius(5),Background=ColorOf("Base")};
             if(TimelineView.Thumbs.TryGetValue(a.Id,out var b))
                 thumb.Background=new ImageBrush(b){Stretch=a.Kind=="audio"?Stretch.Fill:Stretch.UniformToFill};
-            else{thumb.Child=new Icon{Kind=a.Kind=="audio"?"audio":"media"};_=LoadThumb(a);}
-            if(a.Audio && a.Kind=="video")_=LoadThumb(a,true);
+            else{thumb.Child=new Icon{Kind=a.Kind=="audio"?"audio":"media"};if(a.Online)_=LoadThumb(a);}
+            if(a.Online&&a.Audio && a.Kind=="video")_=LoadThumb(a,true);
             g.Children.Add(thumb);
             var meta=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,3,0)};
             Grid.SetColumn(meta,1);g.Children.Add(meta);
             meta.Children.Add(new TextBlock{Text=a.Name,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=12});
-            string info=a.Kind=="audio"?"Audio":a.Height+"p";
-            meta.Children.Add(new TextBlock{Text=a.Still?"Image  ·  "+a.Width+"×"+a.Height:Doc.Short(Doc.Frames(a.Duration))+"  ·  "+info,
+            string info=!a.Online?"Offline":a.ProxyReady?(Doc.UseProxies?"Proxy":"Original"):a.Kind=="audio"?"Audio":a.Height+"p";
+            meta.Children.Add(new TextBlock{Text=!a.Online?(Doc.UseProxies&&a.ProxyReady?"Offline  ·  Proxy":"Offline  ·  Relink…"):a.Still?"Image  ·  "+a.Width+"×"+a.Height:Doc.Short(Doc.Frames(a.Duration))+"  ·  "+info,
                 Style=(Style)FindResource("Small"),Margin=new Thickness(0,4,0,0),TextTrimming=TextTrimming.CharacterEllipsis});
             var add=new Button{Content=new Icon{Kind="new",Width=15},Padding=new Thickness(5),VerticalAlignment=VerticalAlignment.Center,ToolTip="Append to timeline"};
             add.Click+=(_,_)=>Try(()=>Append(a.Id));
             Grid.SetColumn(add,2);g.Children.Add(add);
-            var card=new Border{Child=g,Background=Brushes.Transparent,CornerRadius=new CornerRadius(7),Margin=new Thickness(0,0,0,4),ToolTip=a.Path+"\nDouble-click for Source  ·  + to append  ·  Drag onto a track  ·  Right-click to remove",Cursor=Cursors.Hand};
+            var card=new Border{Child=g,Background=Brushes.Transparent,CornerRadius=new CornerRadius(7),Margin=new Thickness(0,0,0,4),ToolTip=a.Path+"\nDouble-click for Source  ·  + to append  ·  Drag onto a track  ·  Right-click for bins, relink and proxies",Cursor=Cursors.Hand};
             card.MouseEnter+=(_,_)=>card.Background=ColorOf("Line");card.MouseLeave+=(_,_)=>card.Background=Brushes.Transparent;
             Point? origin=null;
             card.MouseLeftButtonDown+=(_,e)=>{
@@ -412,18 +413,18 @@ public partial class MainWindow : Window
                     origin=null;DragDrop.DoDragDrop(card,new DataObject("frameAsset",a.Id),DragDropEffects.Copy);
                 }
             };
-            card.MouseRightButtonUp+=(_,_)=>{
-                if(Doc.Clips.Any(c=>c.Media==a.Id)){Status("Remove the clips that use this file first.");return;}
-                if(MessageBox.Show(this,"Remove "+a.Name+" from this bin? Your file stays on disk.","FRAME",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
-                    edit.Change("Removed from bin",p=>p.Assets.Remove(a));
-            };
+            card.MouseRightButtonUp+=(_,_)=>AssetDialog(a);
             Bin.Children.Add(card);
         }
+        if(Bin.Children.Count==0&&Doc.Assets.Count>0){
+            Bin.Children.Add(Label("No matching media in this view."));
+            Bin.Children.Add(ActionButton("Show all media",()=>{currentBin=null;search="";RenderBin();}));
+        }
         if(Doc.Clips.Count<=60 && TimelineView.Thumbs.Count<180)
-            foreach(var clip in Doc.Clips.Where(c=>c.Track.StartsWith('V') && c.In>0))
+            foreach(var clip in Doc.Clips.Where(c=>c.Media!=null && c.Track.StartsWith('V') && c.In>0))
             {
                 var src=Doc.Source(clip.Media);
-                if(src.Kind=="video")_=LoadThumb(src,false,clip.In);
+                if(src.Online&&src.Kind=="video")_=LoadThumb(src,false,clip.In);
             }
     }
     void CutClick(object? s,RoutedEventArgs? e)=>Try(()=>{
@@ -457,6 +458,9 @@ public partial class MainWindow : Window
         if(Curtain.IsVisible||Keyboard.FocusedElement is TextBox)return;
         if(Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))return;
         e.Handled=true;
+        if(!ctrl&&e.Key is >=Key.D1 and <=Key.D8&&edit.Active is {Angles.Length:>0} camera){
+            Try(()=>CutCamera(camera,(int)e.Key-(int)Key.D0+1));return;
+        }
         switch(e.Key)
         {
             case Key.N when ctrl:NewClick(null,null);break;

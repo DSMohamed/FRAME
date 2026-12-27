@@ -74,6 +74,7 @@ static class VideoFrames
         var (w,h)=project.Dimensions(360);
         int bytes=checked(w*h*4);
         var key=FrameCache.Capture(project);
+        var view=project.RenderView(false);
         Decoder? decoder=null;
         try{
             for(int i=start;i<start+count;i++){
@@ -82,7 +83,7 @@ static class VideoFrames
                     yield return cached;
                     continue;
                 }
-                decoder??=new Decoder(project,i,true,bytes,ct);
+                decoder??=new Decoder(view,i,true,bytes,ct);
                 var pixels=GC.AllocateUninitializedArray<byte>(bytes);
                 Require(await decoder.Read(pixels)==bytes,"Missing playback frame.");
                 ct.ThrowIfCancellationRequested();
@@ -157,9 +158,10 @@ public class Playback
             {
                 var pixels=await frames.Reader.ReadAsync(ct);
                 ct.ThrowIfCancellationRequested();
-                if(!muted && p.Clips.Any(c=>c.End>start && !c.VideoOnly && c.Media!=null && p.Source(c.Media).Audio && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain")) && !p.Muted.Contains(c.Track)))
+                var mix=p.RenderView(false);
+                if(!muted && mix.Clips.Any(c=>c.End>start && !c.VideoOnly && c.Media!=null && mix.Source(c.Media).Audio && (c.Gain>0||c.Keys.Any(k=>k.Property=="gain")) && !mix.Muted.Contains(c.Track)))
                 {
-                    sound=new Decoder(p,start,false,4*p.SamplesPerFrame,ct);
+                    sound=new Decoder(mix,start,false,4*p.SamplesPerFrame,ct);
                     var buf=new BufferedWaveProvider(new WaveFormat(48000,16,2)){BufferDuration=TimeSpan.FromSeconds(2)};
                     pump=Task.Run(async ()=>{
                         var bytes=new byte[9600];

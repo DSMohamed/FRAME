@@ -38,7 +38,7 @@ The engine test exercises CPU and GPU routes, six preview comparisons, repeat hi
 
 ## Local measurements
 
-The benchmark uses the bundled 360-frame Adrift project on Windows x64 with a Ryzen 7 5800X and RTX 3070. Run `python tests/benchmark.py qa07` on an isolated build. It excludes the first request, reports the median of seven additional MCP requests for frame 130 and times a single 1080p NVENC export including completion polling. It verifies the frame count. These are end-to-end observations from this PC. Caching, other applications, source format, drivers and project complexity affect results.
+The benchmark uses the bundled 360-frame Adrift project on Windows x64 with a Ryzen 7 5800X and RTX 3070. Run `python tests/benchmark.py qa08` on an isolated build. It excludes the first request, reports the median of seven additional MCP requests for frame 130 and times a single 1080p NVENC export including completion polling. It verifies the frame count. These are end-to-end observations from this PC. Caching, other applications, source format, drivers and project complexity affect results.
 
 
 | Adrift workload | v0.4.0 | v0.5.0 |
@@ -47,3 +47,10 @@ The benchmark uses the bundled 360-frame Adrift project on Windows x64 with a Ry
 | 360 frames, 1080p NVENC export | 11.90 s | 6.37 s |
 
 The first uncached preview on the v0.5 run took 330.2 ms. The repeated-request improvement includes reuse of a cached PNG. With an eight-frame queue, the cold playback sample from frame 105 started in 295.6 ms. Warming 90 frames first reduced measured startup to 57.8 ms, excluding the time spent warming. The warm sample presented 68 frames with zero skipped frames and a maximum presentation gap of 46.2 ms. CPU and GPU comparisons used 80 × 46 RGB samples of six rendered PNGs. Their largest per-frame mean absolute channel difference was 0.0019 on a 0–255 scale. This check does not establish bit-for-bit equivalence or sustained playback speed on other media.
+
+## Media and sequence rendering in v0.8
+
+- Project schema 6 stores named bins, file references, proxy paths and original modification times, child sequences, placements and camera choices. Source snapshots are keyed by asset, fps and proxy mode. Preview cache stamps include the chosen path, size and write time. A change in a linked original's timestamp disables its old proxy when the original is online.
+- Playback, source previews, cache warming and program stills resolve proxies on a temporary project view. Export resolves originals before the render starts. The view preserves the timeline length across missing and muted layers. Unavailable media leaves the underlying picture or black and no sound from that layer. A missing unmuted original in the export range blocks the job. A proxy can be the wrong shot despite matching shape and duration. Verify attachments visually.
+- Each nest instance maps its trimmed child range onto private render tracks at the container's layer position. It keeps separate decoder IDs and shared child content. The render view expands at most 20,000 clip references. The project itself accepts up to 5,000 clips across timelines and 128 children. Containers cannot contain other containers. Editing a child temporarily exchanges the visible clip list and markers, including for recovery and undo.
+- A multicam segment is a picture-only video clip with an ordered list of source IDs and sync offsets. Switching computes the difference between the old and new camera offsets at the project rate. Cutting splits first and switches the right segment. Only the chosen camera is decoded in normal playback. The optional master sound occupies its own track. No proxy, camera or nested render requires a separate plugin.

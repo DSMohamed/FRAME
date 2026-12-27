@@ -172,7 +172,7 @@ public sealed class Timeline : FrameworkElement
         if(x+width<Left||x>ActualWidth||hh<6)return;
         double y=Top+Array.IndexOf(Editor.Doc.Tracks,c.Track)*Row+3;
         bool audio=c.Track.StartsWith('A');
-        var color=B(c.IsTitle?"644988":audio?"23584F":c.Track=="V1"?"315489":"295A73");
+        var color=B(c.NestId!=null?"226A66":c.Angles.Length>0?"805233":c.IsTitle?"644988":audio?"23584F":c.Track=="V1"?"315489":"295A73");
         var highlight=B(c.IsTitle?"E2C7FF":audio?"8BF3CF":"C7DCFF");
         double begin=Math.Max(Left-6,x),end=Math.Min(x+width,ActualWidth+6);
         if(end<=begin)return;
@@ -301,12 +301,12 @@ public sealed class Timeline : FrameworkElement
         var a=c.Media==null?null:Editor.Doc.Source(c.Media);
         if(mode==Mode.Left)
         {
-            int min=a==null||a.Still?0:Math.Max(0,c.Start-(int)Math.Floor(c.In*Editor.Doc.Fps/c.Speed+.001));
+            int min=c.NestId!=null?Math.Max(0,c.Start-Editor.Doc.Frames(c.In)):a==null||a.Still?0:Math.Max(0,c.Start-(int)Math.Floor(c.In*Editor.Doc.Fps/c.Speed+.001));
             ghost.TrimLeft(Math.Clamp(SnapFrame(c.Start+delta,c),min,c.End-1),Editor.Doc.Fps);
         }
         else if(mode==Mode.Right)
         {
-            int max=a==null||a.Still?Editor.Doc.MaxFrame:Math.Max(1,Editor.Doc.Frames((a.Duration-c.In)/c.Speed));
+            int max=c.NestId!=null?Editor.Doc.Nest(c.NestId).Length-Editor.Doc.Frames(c.In):a==null||a.Still?Editor.Doc.MaxFrame:Math.Max(1,Editor.Doc.Frames((a.Duration-c.In)/c.Speed));
             ghost.Length=Math.Clamp(SnapFrame(c.End+delta,c)-c.Start,1,max);
         }
         else

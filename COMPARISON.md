@@ -1,4 +1,4 @@
-# FRAME 0.7 and the Premiere 27.0.1 manual
+# FRAME 0.8 and the Premiere 27.0.1 manual
 
 Scope is the supplied desktop manual and the editor source. This is a capability comparison, not an independent test of Premiere or a claim of equivalent rendering. The reference directory links were not audited individually.
 
@@ -14,10 +14,10 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 | Panels | Bin, dual or single Source and Program monitors, timeline, inspector and effect controls | Docking, scopes, history panel and workspaces |
 | Tools | Selection, split, roll, ripple, slip, slide, stretch and title tools | Track selection, freehand graphics, Remix, generative extension and object segmentation |
 | Timeline | Snap, markers, trims, mute, sync locks, linked A/V pairs and dynamic tracks | Solo, record, multi-clip groups and independent edit locks |
-| Rendering and playback | Native Direct3D 11 motion compositing, CPU fallback, memory cache, read-ahead and MCP playback counters | GPU decoding, proxy workflows, disk preview files and wider GPU effect coverage |
+| Rendering and playback | Native Direct3D 11 motion compositing, CPU fallback, memory cache, read-ahead and MCP playback counters, selectable H.264 preview proxies | GPU decoding, disk preview files and wider GPU effect coverage |
 | Monitors | Dual monitors, paired PNG comparisons over MCP, I/O marks, frame stepping, cut navigation, playback, preview PNG over MCP and range edits | Loop ranges, wipe comparison and safe margins |
-| Media | Import, thumbnails, waveform and file metadata | Bins, relinking, ingest verification, proxies and metadata editing |
-| Advanced editing | Speed, opacity, keyframes, overwrite and insert | Multicam, nesting, time remapping, synchronization and text-based cuts |
+| Media | Import, bins, search, offline status, file and folder relink, proxies, thumbnails, waveform and file metadata | Hierarchical bins, ingest verification and metadata editing |
+| Advanced editing | Speed, opacity, keyframes, overwrite, insert, one-level editable nests and 2–8 camera cuts | Live camera grid, waveform sync, recursive nesting, time remapping and text-based cuts |
 | Effects and masks | Motion curves, layer effects, tracked rectangle blur | Arbitrary mask shapes, effect order, blending modes, matte routing and stabilization |
 | Color | Contrast, saturation, warmth, brightness and presets | Color space management, HDR, scopes, LUTs, secondary corrections and curves |
 | Sound | Clip gain curves, fades, mixing, silence cuts and output limiter | Mixer buses, routing, EQ, reverb, audio repair and loudness targets |
@@ -34,7 +34,7 @@ The manual does not document FRAME’s local MCP contract. A client can read pro
 ## Suggested implementation order
 
 1. Version 0.7 added simultaneous Source and Program views and variable sequence presets, following v0.4 source marks, linked A/V pairs, sync locks and dynamic tracks. Exact fractional rates and custom raster sizes remain open.
-2. Bins, relink, proxies, nesting and multicam.
+2. Version 0.8 added bins, relink, proxies, reusable nested sequences and multicam with manual sync. The next major area is color, audio, captions and export.
 3. Color scopes, LUTs, audio processors, caption exchange and expanded export.
 4. Shape masks, stabilization, effect stacks and further transitions.
 5. Collaboration and plugin interfaces. Adobe-hosted services need separate access and compatibility work.

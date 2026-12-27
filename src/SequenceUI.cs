@@ -78,7 +78,7 @@ public partial class MainWindow
                 DialogContent.Children.Add(Options(t,Doc.Tracks.Where(x=>x[0]=='A').Select(x=>(x,Doc.TrackLabel(x))),x=>t=x));
                 Submit("Separate",()=>edit.Change("Separated audio",p=>p.LinkClips("separate",c.Id,null,t)));
             }));
-        var choices=Doc.Clips.Where(x=>!x.IsTitle&&x.Track[0]!=c.Track[0]&&x.Link==null&&x.Start==c.Start&&x.Length==c.Length).ToArray();
+        var choices=Doc.Clips.Where(x=>!x.IsTitle&&x.NestId==null&&x.Track[0]!=c.Track[0]&&x.Link==null&&x.Start==c.Start&&x.Length==c.Length).ToArray();
         if(choices.Length==0)return;
         Inspector.Children.Add(ActionButton("Link aligned A/V…",()=>{
             Dialog("Link video and audio");

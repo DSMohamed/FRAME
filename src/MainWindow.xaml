@@ -19,7 +19,7 @@
           </Canvas>
         </Viewbox>
         <TextBlock Text="FRAME" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-        <TextBlock Text="0.7" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
+        <TextBlock Text="0.8" FontSize="11" Foreground="{StaticResource Accent}" Margin="6,3,0,0" VerticalAlignment="Center"/>
         <Border Style="{StaticResource Separator}" Margin="19,0,12,0"/>
         <Button ToolTip="New project  ·  Ctrl+N" Click="NewClick"><f:Icon Kind="new"/></Button>
         <Button ToolTip="Open project  ·  Ctrl+O" Click="OpenClick"><f:Icon Kind="open"/></Button>
@@ -57,7 +57,13 @@
               <StackPanel Orientation="Horizontal"><f:Icon Kind="import" Width="15" Margin="0,0,6,0"/><TextBlock Text="Import" FontSize="12"/></StackPanel>
             </Button>
           </DockPanel>
-          <Border Grid.Row="1" Height="1" Background="{StaticResource Line}"/>
+          <Grid Grid.Row="1" Margin="9,0,9,6">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Button x:Name="LibraryButton" Style="{StaticResource Quiet}" Click="LibraryClick" ToolTip="Bins, search, relink and proxy preferences" Padding="6,2" FontSize="12">
+              <TextBlock x:Name="BinCaption" Text="All media  ▾" TextTrimming="CharacterEllipsis"/>
+            </Button>
+            <Button Grid.Column="1" x:Name="AssembleButton" Margin="5,0,0,0" Click="AssembleClick" Content="Sequences" FontSize="12" ToolTip="Nested sequences and multicam" Style="{StaticResource Quiet}" Padding="6,2"/>
+          </Grid>
           <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="9,9,9,4">
             <StackPanel x:Name="Bin"/>
           </ScrollViewer>
@@ -186,7 +192,7 @@
             <Button DockPanel.Dock="Right" Click="DismissClick" ToolTip="Close"><f:Icon Kind="close"/></Button>
             <TextBlock x:Name="DialogTitle" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </DockPanel>
-          <StackPanel x:Name="DialogContent"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="490" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="DialogContent"/></ScrollViewer>
         </StackPanel>
       </Border>
     </Grid>
